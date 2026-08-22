@@ -75,3 +75,23 @@ def test_analysis_dispatch_uses_hmac_signed_internal_route(monkeypatch):
     assert captured["headers"]["X-Request-Signature"] == expected
     assert body["analysisId"] == "analysis-1"
     assert result["contractVersion"] == "1.0"
+
+
+def test_audit_metadata_is_allowlisted_and_redacted():
+    import app
+
+    output = app.redact_metadata({"variantCount": 2, "hpoTermCount": 4, "firebaseToken": "secret", "rawSequence": "sensitive"})
+    assert output == {"variantCount": 2, "hpoTermCount": 4}
+
+
+def test_retention_policy_deletes_only_expired_cases():
+    from datetime import datetime, timedelta, timezone
+    import app
+
+    evaluated_at = datetime(2026, 8, 23, tzinfo=timezone.utc)
+    cases = [
+        {"id": "expired", "createdAt": evaluated_at - timedelta(days=31), "retentionDays": 30},
+        {"id": "active", "createdAt": evaluated_at - timedelta(days=29), "retentionDays": 30},
+        {"id": "missing-timestamp", "retentionDays": 1},
+    ]
+    assert app.retention_expired_case_ids(cases, evaluated_at) == ["expired"]

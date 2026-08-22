@@ -88,4 +88,8 @@ export const orchestrator = {
   createCase: (workspaceId: string, input: { name: string; description?: string; retentionDays: number }) => request<CaseRecord>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/cases`, { method: "POST", body: JSON.stringify(input) }),
   createAnalysis: (payload: AnalysisRequest) => request<AnalysisResult>("/v1/analyses", { method: "POST", body: JSON.stringify(payload) }),
   getAnalysis: (workspaceId: string, analysisId: string) => request<AnalysisResult>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/analyses/${encodeURIComponent(analysisId)}`),
+  exportAnalysis: (workspaceId: string, analysisId: string) => request<Record<string, unknown>>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/analyses/${encodeURIComponent(analysisId)}/export`),
+  deleteCase: (workspaceId: string, caseId: string) => request<{ deleted: boolean; caseId: string; deletedAnalysisCount: number }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/cases/${encodeURIComponent(caseId)}`, { method: "DELETE" }),
+  listAuditEvents: (workspaceId: string) => request<{ events: Array<Record<string, unknown>> }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/audit-events`),
+  getRelease: () => request<Record<string, unknown>>("/v1/releases"),
 };

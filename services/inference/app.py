@@ -123,8 +123,20 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def redact_metadata(metadata: dict | None) -> dict:
+    if not metadata:
+        return {}
+    allowed = {"variantCount", "hpoTermCount", "exportFormat", "deletedResourceType", "deletedResourceId", "idempotentReuse"}
+    return {key: value for key, value in metadata.items() if key in allowed and isinstance(value, (str, int, float, bool))}
+
+
 def write_audit(workspace_id: str, user: Principal, action: str, resource_type: str, resource_id: str, metadata: dict | None = None) -> None:
-    workspace_ref(workspace_id).collection("auditEvents").document().set({"action": action, "actorUid": user.uid, "workspaceId": workspace_id, "resourceType": resource_type, "resourceId": resource_id, "createdAt": now(), "metadata": metadata or {}})
+    workspace_ref(workspace_id).collection("auditEvents").document().set({"action": action, "actorUid": user.uid, "workspaceId": workspace_id, "resourceType": resource_type, "resourceId": resource_id, "createdAt": now(), "metadata": redact_metadata(metadata)})
+
+
+def persist_model_release(metadata: dict) -> None:
+    release_id = hashlib.sha256(metadata["modelRelease"].encode()).hexdigest()[:32]
+    firebase_client().collection(ROOT).document(NAMESPACE).collection("modelReleases").document(release_id).set({"releaseId": release_id, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "normalizationVersion": metadata["normalizationVersion"], "releaseMode": "research_only_sequence_baseline", "createdAt": now(), "immutable": True}, merge=True)
 
 
 @lru_cache
@@ -223,6 +235,7 @@ def process_analysis(workspace_id: str, analysis_id: str, payload: AnalysisPaylo
         reference.update({"status": "running", "updatedAt": now()})
         result = dispatch_signed_inference(workspace_id, analysis_id, payload)
         reference.update({"status": "succeeded", "result": result, "modelRelease": result.get("modelRelease"), "datasetRelease": result.get("datasetRelease"), "updatedAt": now()})
+        persist_model_release(release_metadata())
     except Exception as exc:
         reference.update({"status": "failed", "errorCode": "INFERENCE_UNAVAILABLE", "failureReason": str(exc)[:240], "updatedAt": now()})
 
@@ -292,6 +305,72 @@ def create_analysis(payload: AnalysisPayload, background_tasks: BackgroundTasks,
     write_audit(payload.workspace_id, user, "analysis.submitted", "analysis", analysis_reference.id, {"variantCount": len(payload.variants), "hpoTermCount": len(payload.hpo_terms)})
     background_tasks.add_task(process_analysis, payload.workspace_id, analysis_reference.id, payload)
     return {"analysisId": analysis_reference.id, "status": "queued", "expertReviewRequired": True, "safety": {"expertReviewRequired": True, "message": "Research decision support only. A qualified genetics professional must review every result with laboratory and clinical evidence."}}
+
+
+@app.get("/v1/workspaces/{workspace_id}/analyses/{analysis_id}/export")
+def export_analysis(workspace_id: str, analysis_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin", "analyst", "reviewer"})
+    snapshot = workspace_ref(workspace_id).collection("analyses").document(analysis_id).get()
+    if not snapshot.exists:
+        raise HTTPException(status_code=404, detail="The requested analysis does not exist in this workspace.")
+    document = snapshot.to_dict() or {}
+    export_reference = workspace_ref(workspace_id).collection("exports").document()
+    export_reference.set({"exportId": export_reference.id, "analysisId": analysis_id, "workspaceId": workspace_id, "format": "json", "createdByUid": user.uid, "createdAt": now(), "modelRelease": document.get("modelRelease"), "datasetRelease": document.get("datasetRelease")})
+    write_audit(workspace_id, user, "analysis.exported", "export", export_reference.id, {"exportFormat": "json"})
+    return {"exportVersion": "1.0", "exportId": export_reference.id, "analysisId": analysis_id, "workspaceId": workspace_id, "exportedAt": now().isoformat(), "analysis": document}
+
+
+@app.delete("/v1/workspaces/{workspace_id}/cases/{case_id}")
+def delete_case(workspace_id: str, case_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin"})
+    case_reference = workspace_ref(workspace_id).collection("cases").document(case_id)
+    if not case_reference.get().exists:
+        raise HTTPException(status_code=404, detail="The requested case does not exist in this workspace.")
+    analyses = list(workspace_ref(workspace_id).collection("analyses").where("caseId", "==", case_id).stream())
+    deletion_reference = workspace_ref(workspace_id).collection("deletions").document()
+    deletion_reference.set({"deletionId": deletion_reference.id, "resourceType": "case", "resourceId": case_id, "workspaceId": workspace_id, "requestedByUid": user.uid, "reason": "manual_case_deletion", "createdAt": now(), "deletedAnalysisCount": len(analyses), "status": "requested"})
+    for analysis in analyses:
+        analysis.reference.delete()
+    case_reference.delete()
+    deletion_reference.update({"status": "completed", "completedAt": now()})
+    write_audit(workspace_id, user, "case.deleted", "deletion", deletion_reference.id, {"deletedResourceType": "case", "deletedResourceId": case_id})
+    return {"deleted": True, "caseId": case_id, "deletedAnalysisCount": len(analyses)}
+
+
+@app.get("/v1/workspaces/{workspace_id}/audit-events")
+def list_audit_events(workspace_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin", "reviewer"})
+    events = [{"id": event.id, **(event.to_dict() or {})} for event in workspace_ref(workspace_id).collection("auditEvents").order_by("createdAt", direction=firestore.Query.DESCENDING).limit(100).stream()]
+    return {"events": events}
+
+
+def retention_expired_case_ids(cases: list[dict], timestamp: datetime) -> list[str]:
+    expired = []
+    for case in cases:
+        created_at = case.get("createdAt")
+        retention_days = int(case.get("retentionDays", 365))
+        age_days = (timestamp - created_at).total_seconds() / 86400 if isinstance(created_at, datetime) else 0
+        if age_days >= retention_days:
+            expired.append(str(case["id"]))
+    return expired
+
+
+@app.post("/v1/workspaces/{workspace_id}/retention/execute")
+def execute_retention(workspace_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin"})
+    timestamp = now()
+    cases = [{"id": case.id, **(case.to_dict() or {})} for case in workspace_ref(workspace_id).collection("cases").stream()]
+    expired = retention_expired_case_ids(cases, timestamp)
+    for case_id in expired:
+        delete_case(workspace_id, case_id, user)
+    write_audit(workspace_id, user, "retention.executed", "retention", workspace_id, {"deletedResourceType": "expired_cases", "deletedResourceId": workspace_id})
+    return {"workspaceId": workspace_id, "evaluatedAt": timestamp.isoformat(), "deletedCaseIds": expired, "deletedCount": len(expired), "policy": "case.createdAt + retentionDays"}
+
+
+@app.get("/v1/releases")
+def get_release(user: Principal = Depends(principal)) -> dict:
+    del user
+    return release_metadata() | {"releaseMode": "research_only_sequence_baseline", "expertReviewRequired": True}
 
 
 @app.get("/v1/workspaces/{workspace_id}/analyses/{analysis_id}")

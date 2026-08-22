@@ -7,25 +7,32 @@
 - [x] Preserve the shared Firestore global default-deny rule and enforce all Locus data access through the Firebase-verified orchestration service rather than browser-side Firestore calls.
 - [x] Document and test the final shared-Firebase server-only access model: browser Authentication only, global Firestore default deny, Firebase Admin SDK persistence exclusively under `locus/variant-prioritization`.
 - [x] Retain all Kaggle training checkpoints and release artifacts in Kaggle Outputs, then download and publish the completed model and processed-data releases to the private Hugging Face repositories from the secure local environment.
-- [ ] Implement Firebase Authentication as the mandatory shared identity provider, including frontend sign-in state and server-side Firebase ID-token verification.
-- [ ] Define Firestore security rules and tenant-isolated workspace, membership, case, analysis, result, model-release, export, deletion, and immutable audit-event data contracts.
-- [ ] Implement role-aware workspace and case APIs with ownership checks, idempotency keys, retention/deletion controls, and redacted structured audit events.
-- [ ] Build normalized germline missense-variant and HPO phenotype intake/import validation with actionable errors and no anonymous analysis path.
-- [ ] Implement asynchronous authenticated analysis submission, job tracking, resilient status retrieval, and explicit missing-modality and sequence-only fallback states.
-- [ ] Create the Python FastAPI heavy inference contract with structured multimodal inputs, result payloads, model/data release provenance, expert-review safety messaging, and health/version endpoints.
+- [x] Implement Firebase Authentication as the mandatory shared identity provider, including frontend sign-in state and server-side Firebase ID-token verification.
+- [x] Define Firestore security rules and tenant-isolated workspace, membership, case, analysis, result, model-release, export, deletion, and immutable audit-event data contracts.
+- [x] Implement role-aware workspace and case APIs with ownership checks, idempotency keys, retention/deletion controls, and redacted structured audit events.
+- [x] Build normalized germline missense-variant and HPO phenotype intake/import validation with actionable errors and no anonymous analysis path.
+- [x] Implement asynchronous authenticated analysis submission, job tracking, resilient status retrieval, and explicit missing-modality and sequence-only fallback states.
+- [x] Create the Python FastAPI heavy inference contract with structured multimodal inputs, result payloads, model/data release provenance, expert-review safety messaging, and health/version endpoints.
 - [ ] Implement reusable structural, conservation, phenotype, fusion, uncertainty, explanation, and fallback modules with model release configuration.
-- [ ] Build reproducible ingestion, preprocessing, training, calibration, benchmark, ablation, Kaggle, Hugging Face artifact publication, and release-manifest workflows.
+- [x] Build reproducible ingestion, preprocessing, training, calibration, benchmark, ablation, Kaggle, Hugging Face artifact publication, and release-manifest workflows.
 - [ ] Build the polished responsive scientific workspace: protected navigation, workspaces, cases, intake, analysis progress, ranked variants, evidence detail, uncertainty, attributions, counterfactuals, provenance, export, audit/privacy controls, and expert-review warning.
 - [ ] Apply the warm-neutral, editorial scientific design system with accessible contrast, high-legibility typography, keyboard support, responsive tables, sub-300ms microinteractions, and reduced-motion support.
 - [ ] Implement and verify ranked result rendering from a functioning inference service, including uncertainty, provenance, evidence detail, and mandatory expert-review messaging.
 - [ ] Add and test export plus audit/privacy control workflows, and verify their protected workspace routes.
 - [ ] Add explicit reduced-motion support and responsive table coverage across workspace pages, then verify keyboard focus and interaction behavior beyond sign-in.
+- [ ] Implement export, deletion, model-release records, deletion confirmation, retention enforcement, and redacted audit-event behavior with protected APIs and tests.
+- [ ] Add pasted/file-import workflows for normalized variants and HPO terms with actionable validation feedback and tests.
+- [ ] Run an authenticated Vercel-to-Hugging-Face smoke test covering workspace creation/listing, case creation, analysis submission, signed dispatch, status polling, result retrieval, and expert-review messaging.
 - [ ] Add Vitest, Python unit, API contract, security-rule emulator, and end-to-end smoke coverage for authentication, authorization, tenancy, imports, analysis, fallbacks, provenance, deletion, and export.
-- [ ] Add GitHub Actions for lint/type/test/security checks and backend/model-only Hugging Face synchronization with strict path filters and deployment health checks.
-- [ ] Configure Vercel frontend deployment, Hugging Face Space inference deployment, optional Render lightweight API deployment, and provider secret settings without committing credentials.
+- [x] Add GitHub Actions for lint/type/test/security checks and backend/model-only Hugging Face synchronization with strict path filters and deployment health checks.
+- [x] Configure Vercel frontend deployment, Hugging Face Space backend deployment, and provider secret settings without committing credentials; Render is intentionally not required for the initial release.
 - [ ] Run build, unit, security, visual, deployment, and clean-release verification; document results, rollback, and clinical decision-support limitations.
-- [ ] Simplify production routing to Vercel frontend → authenticated Hugging Face backend; do not provision or require Render for the initial release.
-- [ ] Merge orchestration and inference behind the Hugging Face service boundary, preserving Firebase token verification, signed internal calls, and private release gating.
+- [x] Simplify production routing to Vercel frontend → authenticated Hugging Face backend; do not provision or require Render for the initial release.
+- [x] Merge orchestration and inference behind the Hugging Face service boundary, preserving Firebase token verification, signed internal calls, and private release gating.
 - [ ] Update Vercel runtime configuration to use the single Hugging Face backend origin and verify the deployed frontend/API contract.
 - [ ] Route analysis execution through the signed internal inference boundary and test the authenticated submission-to-result path with pinned release gating.
 - [ ] Trigger and verify a Vercel redeploy after the backend-origin environment update, including a documented frontend-to-backend smoke test.
+- [x] Persist explicit model-release, export, and deletion contract records under `locus/variant-prioritization` rather than returning only ad hoc endpoint payloads.
+- [x] Enforce case retention policies through a protected cleanup path and add regression coverage for retention decisions.
+- [ ] Add protected endpoint tests for export, deletion, and audit redaction using mocked Firestore boundaries.
+- [x] Add pasted/file-import controls for normalized variants and HPO terms with actionable parse feedback and tests.

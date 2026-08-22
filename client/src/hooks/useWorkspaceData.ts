@@ -58,6 +58,12 @@ export function useWorkspaceData() {
     return created;
   }, [activeWorkspaceId]);
 
-  return { workspaces, activeWorkspace, activeWorkspaceId, setActiveWorkspaceId, cases, loading, error, refreshWorkspaces, refreshCases, createWorkspace, createCase };
+  const deleteCase = useCallback(async (caseId: string) => {
+    if (!activeWorkspaceId) throw new Error("Select a workspace before deleting a case.");
+    await orchestrator.deleteCase(activeWorkspaceId, caseId);
+    await refreshCases(activeWorkspaceId);
+  }, [activeWorkspaceId, refreshCases]);
+
+  return { workspaces, activeWorkspace, activeWorkspaceId, setActiveWorkspaceId, cases, loading, error, refreshWorkspaces, refreshCases, createWorkspace, createCase, deleteCase };
 }
 
