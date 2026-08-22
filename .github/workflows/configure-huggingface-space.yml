@@ -1,0 +1,29 @@
+name: Configure Hugging Face Space Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure-space:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install huggingface-hub==0.29.3
+      - name: Apply isolated Locus Space variables and secrets
+        env:
+          HF_TOKEN: ${{ secrets.HF_SPACE_TOKEN }}
+          HF_SPACE_REPO_ID: ${{ secrets.HF_SPACE_REPO_ID }}
+          HF_MODEL_REPO_ID: ${{ secrets.LOCUS_HF_MODEL_REPO_ID }}
+          HF_MODEL_RELEASE_ID: ${{ secrets.LOCUS_HF_MODEL_RELEASE_ID }}
+          DATASET_RELEASE_ID: ${{ secrets.LOCUS_DATASET_RELEASE_ID }}
+          ORCHESTRATOR_TO_INFERENCE_SECRET: ${{ secrets.LOCUS_ORCHESTRATOR_TO_INFERENCE_SECRET }}
+          FIREBASE_PROJECT_ID: ${{ secrets.LOCUS_FIREBASE_PROJECT_ID }}
+          FIREBASE_ADMIN_CREDENTIALS_JSON: ${{ secrets.LOCUS_FIREBASE_ADMIN_CREDENTIALS_JSON }}
+          CORS_ORIGINS: ${{ secrets.LOCUS_CORS_ORIGINS }}
+        run: python scripts/configure_huggingface_space.py

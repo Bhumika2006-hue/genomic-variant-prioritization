@@ -36,3 +36,6 @@
 - [x] Enforce case retention policies through a protected cleanup path and add regression coverage for retention decisions.
 - [x] Add protected endpoint tests for export, deletion, and audit redaction using mocked Firestore boundaries.
 - [x] Add pasted/file-import controls for normalized variants and HPO terms with actionable parse feedback and tests.
+- [ ] Apply the supplied Hugging Face and Vercel credentials through provider secret stores and record the resolved production origins without committing values.
+- [ ] Verify the live Firebase-authenticated production lifecycle against the deployed Vercel frontend and consolidated Hugging Face backend.
+- [ ] Repair the Hugging Face backend Firebase Admin secret mismatch and prove it accepts a Firebase-issued ID token.
