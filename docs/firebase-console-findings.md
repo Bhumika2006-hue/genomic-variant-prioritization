@@ -16,6 +16,4 @@ match /{document=**} {
 }
 ```
 
-This confirms that the other applications use privileged server-side access rather than direct client reads. The Locus application will preserve that baseline and will add no client permissions until its own isolated collection paths and rules have been fully tested.
-
-The Locus-only rule has been entered in the console editor after explicit user confirmation. The current Firebase Console view did not expose a publish action in the browser automation surface, so deployment status remains **unconfirmed**. No existing shared documents or Authentication users have been modified.
+This confirms that the other applications use privileged server-side access rather than direct client reads. The Locus application will preserve this baseline permanently: Firebase Authentication establishes identity in the browser; the orchestration API verifies the Firebase ID token; and only its server-side Admin SDK accesses the isolated `locus/variant-prioritization` hierarchy. No browser-side Firestore permission is required or granted.

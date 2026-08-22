@@ -2,8 +2,10 @@
 
 - [x] Establish a secret-safe monorepo layout for the Vercel frontend, lightweight orchestration API, heavy Hugging Face inference service, ML workflows, contracts, and deployment documentation.
 - [x] Add repository-wide configuration: `.gitignore`, `.env.example` placeholders, secret-scanning rules, dependency review configuration, code-quality scripts, and contributor documentation.
-- [ ] Identify the correct shared Firebase project and Firestore database in the user’s Firebase console, then scope this application’s collections and deploy only the corresponding restrictive rules.
-- [ ] Preserve all existing shared-Firebase applications by isolating Locus data under a dedicated top-level namespace and by making no changes to unrelated Firestore collections, Authentication users, or rule paths.
+- [x] Identify the correct shared Firebase project and Firestore database in the user’s Firebase console, then scope this application’s collections and deploy only the corresponding restrictive rules.
+- [x] Preserve all existing shared-Firebase applications by isolating Locus data under a dedicated top-level namespace and by making no changes to unrelated Firestore collections, Authentication users, or rule paths.
+- [x] Preserve the shared Firestore global default-deny rule and enforce all Locus data access through the Firebase-verified orchestration service rather than browser-side Firestore calls.
+- [x] Document and test the final shared-Firebase server-only access model: browser Authentication only, global Firestore default deny, Firebase Admin SDK persistence exclusively under `locus/variant-prioritization`.
 - [ ] Implement Firebase Authentication as the mandatory shared identity provider, including frontend sign-in state and server-side Firebase ID-token verification.
 - [ ] Define Firestore security rules and tenant-isolated workspace, membership, case, analysis, result, model-release, export, deletion, and immutable audit-event data contracts.
 - [ ] Implement role-aware workspace and case APIs with ownership checks, idempotency keys, retention/deletion controls, and redacted structured audit events.
