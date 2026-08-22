@@ -1,0 +1,13 @@
+{
+  "id": "bhumika2006/locus-clinvar-sequence-baseline",
+  "title": "Locus ClinVar Sequence-Only Baseline",
+  "code_file": "kaggle/train_clinvar_sequence_baseline.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "kernel_sources": [],
+  "competition_sources": []
+}
