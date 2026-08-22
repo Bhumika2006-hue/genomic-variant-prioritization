@@ -110,6 +110,7 @@ async def principal(request: Request) -> Principal:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="A Firebase ID token is required.")
     try:
+        firebase_client()
         decoded = auth.verify_id_token(authorization.removeprefix("Bearer "), check_revoked=True)
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="The Firebase ID token was not accepted.") from exc
