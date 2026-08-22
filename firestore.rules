@@ -6,14 +6,16 @@ service cloud.firestore {
     }
 
     function workspaceMember(workspaceId) {
-      return signedIn() && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/locus/variant-prioritization/workspaces/$(workspaceId)/members/$(request.auth.uid));
     }
 
     function workspaceAdmin(workspaceId) {
-      return workspaceMember(workspaceId) && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role in ['owner', 'admin'];
+      return workspaceMember(workspaceId) && get(/databases/$(database)/documents/locus/variant-prioritization/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role in ['owner', 'admin'];
     }
 
-    match /workspaces/{workspaceId} {
+    // The literal path is deliberately exclusive to Locus. Do not add broad rules
+    // here: this Firestore database is shared by other production applications.
+    match /locus/variant-prioritization/workspaces/{workspaceId} {
       allow read: if workspaceMember(workspaceId);
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
       allow update, delete: if workspaceAdmin(workspaceId);
@@ -47,4 +49,3 @@ service cloud.firestore {
     }
   }
 }
-
