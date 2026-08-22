@@ -31,6 +31,19 @@ def test_principal_accepts_proxy_safe_firebase_header(monkeypatch):
     assert user.uid == "proxy-safe-user"
 
 
+def test_firebase_runtime_fingerprint_never_returns_raw_credentials(monkeypatch):
+    import app
+
+    credentials_json = '{"project_id":"cabbage-guard","client_email":"admin@example.invalid","private_key":"not-for-output"}'
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "cabbage-guard")
+    monkeypatch.setenv("FIREBASE_ADMIN_CREDENTIALS_JSON", credentials_json)
+    fingerprint = app.firebase_runtime_fingerprint()
+    assert fingerprint["configuredProjectId"] == "cabbage-guard"
+    assert fingerprint["credentialProjectId"] == "cabbage-guard"
+    assert "not-for-output" not in str(fingerprint)
+    assert len(fingerprint["credentialFingerprint"]) == 16
+
+
 def test_sequence_baseline_result_declares_all_unreleased_modalities_as_missing(monkeypatch):
     import app
 

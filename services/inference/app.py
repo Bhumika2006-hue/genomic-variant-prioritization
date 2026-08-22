@@ -89,6 +89,22 @@ def firebase_client():
     return firestore.client()
 
 
+def firebase_runtime_fingerprint() -> dict:
+    configured_project_id = os.getenv("FIREBASE_PROJECT_ID") or os.getenv("VITE_FIREBASE_PROJECT_ID")
+    raw_credentials = os.getenv("FIREBASE_ADMIN_CREDENTIALS_JSON", "")
+    try:
+        parsed_credentials = json.loads(raw_credentials) if raw_credentials else {}
+    except json.JSONDecodeError:
+        parsed_credentials = {}
+    client_email = str(parsed_credentials.get("client_email", ""))
+    return {
+        "configuredProjectId": configured_project_id,
+        "credentialProjectId": parsed_credentials.get("project_id"),
+        "credentialFingerprint": hashlib.sha256(raw_credentials.encode()).hexdigest()[:16] if raw_credentials else None,
+        "credentialEmailFingerprint": hashlib.sha256(client_email.encode()).hexdigest()[:12] if client_email else None,
+    }
+
+
 async def principal(request: Request) -> Principal:
     authorization = request.headers.get("x-locus-id-token") or request.headers.get("x-firebase-authorization") or request.headers.get("authorization", "")
     if not authorization.startswith("Bearer "):
@@ -245,7 +261,7 @@ def health() -> dict:
     try:
         metadata = release_metadata()
         load_sequence_baseline()
-        return {"status": "ready", "service": "locus-secure-backend", "releaseMode": "research_only_sequence_baseline", **metadata}
+        return {"status": "ready", "service": "locus-secure-backend", "releaseMode": "research_only_sequence_baseline", "firebaseRuntime": firebase_runtime_fingerprint(), **metadata}
     except Exception as exc:
         return {"status": "not_ready", "service": "locus-secure-backend", "reason": str(exc)}
 
