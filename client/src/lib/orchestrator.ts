@@ -29,7 +29,7 @@ export type RankedVariant = {
   variantKey: string;
   gene: string;
   pathogenicityProbability: number;
-  uncertainty: { epistemic: number; aleatoric: number; ood: boolean; calibratedInterval: [number, number] };
+  uncertainty: { epistemic: number | null; aleatoric: number | null; ood: boolean; calibratedInterval: [number, number] | null; limitation?: string };
   ddg: { estimate: number | null; interval: [number, number] | null };
   modeOfAction: Array<{ label: string; probability: number }>;
   modalities: ModalityAvailability;

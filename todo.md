@@ -17,6 +17,9 @@
 - [ ] Build reproducible ingestion, preprocessing, training, calibration, benchmark, ablation, Kaggle, Hugging Face artifact publication, and release-manifest workflows.
 - [ ] Build the polished responsive scientific workspace: protected navigation, workspaces, cases, intake, analysis progress, ranked variants, evidence detail, uncertainty, attributions, counterfactuals, provenance, export, audit/privacy controls, and expert-review warning.
 - [ ] Apply the warm-neutral, editorial scientific design system with accessible contrast, high-legibility typography, keyboard support, responsive tables, sub-300ms microinteractions, and reduced-motion support.
+- [ ] Implement and verify ranked result rendering from a functioning inference service, including uncertainty, provenance, evidence detail, and mandatory expert-review messaging.
+- [ ] Add and test export plus audit/privacy control workflows, and verify their protected workspace routes.
+- [ ] Add explicit reduced-motion support and responsive table coverage across workspace pages, then verify keyboard focus and interaction behavior beyond sign-in.
 - [ ] Add Vitest, Python unit, API contract, security-rule emulator, and end-to-end smoke coverage for authentication, authorization, tenancy, imports, analysis, fallbacks, provenance, deletion, and export.
 - [ ] Add GitHub Actions for lint/type/test/security checks and backend/model-only Hugging Face synchronization with strict path filters and deployment health checks.
 - [ ] Configure Vercel frontend deployment, Hugging Face Space inference deployment, optional Render lightweight API deployment, and provider secret settings without committing credentials.
