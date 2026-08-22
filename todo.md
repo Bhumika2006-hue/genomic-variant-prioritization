@@ -39,3 +39,4 @@
 - [ ] Apply the supplied Hugging Face and Vercel credentials through provider secret stores and record the resolved production origins without committing values.
 - [ ] Verify the live Firebase-authenticated production lifecycle against the deployed Vercel frontend and consolidated Hugging Face backend.
 - [ ] Repair the Hugging Face backend Firebase Admin secret mismatch and prove it accepts a Firebase-issued ID token.
+- [ ] Use a proxy-safe Firebase identity header between the Vercel client and Hugging Face Space, with CORS and authentication regression coverage.

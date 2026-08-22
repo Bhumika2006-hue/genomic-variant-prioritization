@@ -1,4 +1,5 @@
 import os
+import asyncio
 from fastapi.testclient import TestClient
 
 
@@ -18,6 +19,16 @@ def test_internal_inference_requires_a_signed_request(monkeypatch):
     import app
     response = TestClient(app.app).post("/internal/v1/infer", json={})
     assert response.status_code == 401
+
+
+def test_principal_accepts_proxy_safe_firebase_header(monkeypatch):
+    from starlette.requests import Request
+    import app
+
+    monkeypatch.setattr(app.auth, "verify_id_token", lambda token, check_revoked: {"uid": "proxy-safe-user", "email": "smoke@example.invalid"})
+    request = Request({"type": "http", "method": "GET", "path": "/", "headers": [(b"x-firebase-authorization", b"Bearer signed-token")]})
+    user = asyncio.run(app.principal(request))
+    assert user.uid == "proxy-safe-user"
 
 
 def test_sequence_baseline_result_declares_all_unreleased_modalities_as_missing(monkeypatch):
