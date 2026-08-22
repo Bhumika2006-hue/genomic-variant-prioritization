@@ -56,6 +56,17 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def select_device() -> tuple[torch.device, dict[str, str | bool]]:
+    if torch.cuda.is_available():
+        capability = torch.cuda.get_device_capability(0)
+        device_name = torch.cuda.get_device_name(0)
+        if capability >= (7, 0):
+            return torch.device("cuda"), {"requestedGpu": True, "usedGpu": True, "device": device_name, "capability": f"{capability[0]}.{capability[1]}"}
+        print(f"GPU {device_name} (compute capability {capability[0]}.{capability[1]}) is incompatible with the installed torch build; using CPU fallback.")
+        return torch.device("cpu"), {"requestedGpu": True, "usedGpu": False, "device": device_name, "capability": f"{capability[0]}.{capability[1]}", "fallbackReason": "installed_torch_requires_compute_capability_7_or_higher"}
+    return torch.device("cpu"), {"requestedGpu": True, "usedGpu": False, "device": "cpu", "fallbackReason": "no_cuda_device_available"}
+
+
 def one_hot_features(frame: pd.DataFrame) -> np.ndarray:
     lookup = {amino_acid: index for index, amino_acid in enumerate(AA)}
     matrix = np.zeros((len(frame), 41), dtype=np.float32)
@@ -122,7 +133,8 @@ def main() -> None:
     held_out = frame[frame["fold"] == 4]
     features = one_hot_features(frame)
     train_features, validation_features, held_out_features = features[frame["fold"].to_numpy() <= 2], features[frame["fold"].to_numpy() == 3], features[frame["fold"].to_numpy() == 4]
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device, device_metadata = select_device()
+    (output / "runtime_metadata.json").write_text(json.dumps(device_metadata, indent=2))
     model = SequenceBaseline().to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-3, weight_decay=1e-4)
     loader = DataLoader(TensorDataset(torch.tensor(train_features), torch.tensor(train["label"].to_numpy(dtype=np.float32))), batch_size=512, shuffle=True)

@@ -36,3 +36,7 @@ def main() -> None:
     for filename in ("dataset_provenance.json", "feature_config.json", "manifest.json"):
         api.upload_file(path_or_fileobj=str(output / filename), path_in_repo=f"{release_path}/{filename}", repo_id=args.dataset_repo, repo_type="dataset", commit_message=f"Publish provenance for {manifest.release_id}")
     print(f"Published {manifest.release_id} to {args.model_repo} and {args.dataset_repo}")
+
+
+if __name__ == "__main__":
+    main()
