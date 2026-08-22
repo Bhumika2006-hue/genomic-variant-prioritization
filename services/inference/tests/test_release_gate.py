@@ -27,11 +27,20 @@ def test_principal_accepts_proxy_safe_firebase_header(monkeypatch):
 
     initialized = []
     monkeypatch.setattr(app, "firebase_client", lambda: initialized.append(True))
-    monkeypatch.setattr(app.auth, "verify_id_token", lambda token, check_revoked: {"uid": "proxy-safe-user", "email": "smoke@example.invalid"})
+    verification_options = []
+    monkeypatch.setattr(app.auth, "verify_id_token", lambda token, check_revoked: verification_options.append(check_revoked) or {"uid": "proxy-safe-user", "email": "smoke@example.invalid"})
     request = Request({"type": "http", "method": "GET", "path": "/", "headers": [(b"x-locus-id-token", b"Bearer signed-token")]})
     user = asyncio.run(app.principal(request))
     assert user.uid == "proxy-safe-user"
     assert initialized == [True]
+    assert verification_options == [False]
+
+
+def test_firebase_revocation_check_can_be_enabled(monkeypatch):
+    import app
+
+    monkeypatch.setenv("FIREBASE_CHECK_REVOKED", "true")
+    assert app.firebase_check_revoked() is True
 
 
 def test_firebase_runtime_fingerprint_never_returns_raw_credentials(monkeypatch):

@@ -42,3 +42,4 @@
 - [ ] Use a proxy-safe Firebase identity header between the Vercel client and Hugging Face Space, with CORS and authentication regression coverage.
 - [ ] Expose a bounded, non-secret Firebase runtime configuration fingerprint to diagnose the remaining deployed token-verification mismatch.
 - [ ] Initialize the Firebase Admin application before verifying any protected backend request token, with regression coverage.
+- [ ] Make Firebase revocation checking configurable for hosted inference while preserving cryptographic ID-token verification and test the setting.

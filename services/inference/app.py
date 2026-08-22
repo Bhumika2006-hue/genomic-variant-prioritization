@@ -105,13 +105,17 @@ def firebase_runtime_fingerprint() -> dict:
     }
 
 
+def firebase_check_revoked() -> bool:
+    return os.getenv("FIREBASE_CHECK_REVOKED", "false").strip().lower() in {"1", "true", "yes"}
+
+
 async def principal(request: Request) -> Principal:
     authorization = request.headers.get("x-locus-id-token") or request.headers.get("x-firebase-authorization") or request.headers.get("authorization", "")
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="A Firebase ID token is required.")
     try:
         firebase_client()
-        decoded = auth.verify_id_token(authorization.removeprefix("Bearer "), check_revoked=True)
+        decoded = auth.verify_id_token(authorization.removeprefix("Bearer "), check_revoked=firebase_check_revoked())
     except Exception as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="The Firebase ID token was not accepted.") from exc
     return Principal(uid=decoded["uid"], email=decoded.get("email"), display_name=decoded.get("name"))
