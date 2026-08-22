@@ -26,7 +26,7 @@ def test_principal_accepts_proxy_safe_firebase_header(monkeypatch):
     import app
 
     monkeypatch.setattr(app.auth, "verify_id_token", lambda token, check_revoked: {"uid": "proxy-safe-user", "email": "smoke@example.invalid"})
-    request = Request({"type": "http", "method": "GET", "path": "/", "headers": [(b"x-firebase-authorization", b"Bearer signed-token")]})
+    request = Request({"type": "http", "method": "GET", "path": "/", "headers": [(b"x-locus-id-token", b"Bearer signed-token")]})
     user = asyncio.run(app.principal(request))
     assert user.uid == "proxy-safe-user"
 

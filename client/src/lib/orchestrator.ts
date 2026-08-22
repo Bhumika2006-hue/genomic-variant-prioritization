@@ -67,7 +67,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${apiBaseUrl()}${path}`, {
     ...options,
     headers: {
-      "x-firebase-authorization": `Bearer ${token}`,
+      "x-locus-id-token": `Bearer ${token}`,
       "content-type": "application/json",
       ...options.headers,
     },

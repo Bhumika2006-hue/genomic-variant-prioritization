@@ -26,7 +26,7 @@ app.add_middleware(
     allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()],
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Firebase-Authorization"],
+    allow_headers=["Authorization", "Content-Type", "X-Locus-Id-Token"],
 )
 
 NAMESPACE = "variant-prioritization"
@@ -90,7 +90,7 @@ def firebase_client():
 
 
 async def principal(request: Request) -> Principal:
-    authorization = request.headers.get("x-firebase-authorization") or request.headers.get("authorization", "")
+    authorization = request.headers.get("x-locus-id-token") or request.headers.get("x-firebase-authorization") or request.headers.get("authorization", "")
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="A Firebase ID token is required.")
     try:
