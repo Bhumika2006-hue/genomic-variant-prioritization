@@ -10,4 +10,4 @@ pinned: false
 
 # Locus Multimodal Inference
 
-Private inference service for a pinned, validated multimodal germline missense-variant release. The service is intentionally not inference-ready until a signed release manifest and model artifacts are published. It must not fabricate predictions or fall back to unversioned weights.
+Private authenticated backend for the Locus workspace. It verifies Firebase ID tokens, persists only within the isolated `locus/variant-prioritization` Firestore namespace, and serves a pinned research-only sequence baseline with explicit missing-modality handling. It must not fabricate predictions or fall back to unversioned weights. The current release is not a clinical decision tool; every result requires expert review.

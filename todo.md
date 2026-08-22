@@ -24,3 +24,6 @@
 - [ ] Add GitHub Actions for lint/type/test/security checks and backend/model-only Hugging Face synchronization with strict path filters and deployment health checks.
 - [ ] Configure Vercel frontend deployment, Hugging Face Space inference deployment, optional Render lightweight API deployment, and provider secret settings without committing credentials.
 - [ ] Run build, unit, security, visual, deployment, and clean-release verification; document results, rollback, and clinical decision-support limitations.
+- [ ] Simplify production routing to Vercel frontend → authenticated Hugging Face backend; do not provision or require Render for the initial release.
+- [ ] Merge orchestration and inference behind the Hugging Face service boundary, preserving Firebase token verification, signed internal calls, and private release gating.
+- [ ] Update Vercel runtime configuration to use the single Hugging Face backend origin and verify the deployed frontend/API contract.

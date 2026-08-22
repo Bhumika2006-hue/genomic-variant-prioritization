@@ -1,37 +1,70 @@
+from __future__ import annotations
+
 import hashlib
 import hmac
 import json
 import os
 import time
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Literal
-from fastapi import FastAPI, Header, HTTPException, Request
-from huggingface_hub import hf_hub_download
+
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
 import torch
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from firebase_admin import _apps, auth, credentials, firestore, initialize_app
+from huggingface_hub import hf_hub_download
+from pydantic import BaseModel, ConfigDict, Field
 from torch import nn
 
-app = FastAPI(title="Locus Multimodal Inference", version="1.0.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Locus Secure Variant Workspace", version="1.1.0", docs_url=None, redoc_url=None)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+NAMESPACE = "variant-prioritization"
+ROOT = "locus"
+
+
+class Principal(BaseModel):
+    uid: str
+    email: str | None = None
+    display_name: str | None = None
 
 
 class Variant(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    gene: str
-    transcript: str
-    protein_position: int = Field(ge=1)
-    reference_amino_acid: str
-    alternate_amino_acid: str
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    gene: str = Field(min_length=1, max_length=64)
+    transcript: str = Field(min_length=1, max_length=64)
+    protein_position: int = Field(alias="proteinPosition", ge=1, le=100000)
+    reference_amino_acid: str = Field(alias="referenceAminoAcid", min_length=1, max_length=1)
+    alternate_amino_acid: str = Field(alias="alternateAminoAcid", min_length=1, max_length=1)
+    genome_build: Literal["GRCh37", "GRCh38"] | None = Field(default=None, alias="genomeBuild")
 
 
 class AnalysisPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    contract_version: Literal["1.0"]
-    workspace_id: str
-    case_id: str
-    idempotency_key: str
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    contract_version: Literal["1.0"] = Field(alias="contractVersion")
+    workspace_id: str = Field(alias="workspaceId", min_length=1, max_length=128)
+    case_id: str = Field(alias="caseId", min_length=1, max_length=128)
+    idempotency_key: str = Field(alias="idempotencyKey", min_length=8, max_length=256)
     variants: list[Variant] = Field(min_length=1, max_length=500)
-    hpo_terms: list[str] = Field(max_length=250)
+    hpo_terms: list[str] = Field(alias="hpoTerms", max_length=250)
+
+
+class CreateWorkspace(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+class CreateCase(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=2000)
+    retention_days: int = Field(alias="retentionDays", ge=1, le=3650)
 
 
 class InternalRequest(BaseModel):
@@ -41,19 +74,69 @@ class InternalRequest(BaseModel):
 
 
 @lru_cache
+def firebase_client():
+    project_id = os.getenv("FIREBASE_PROJECT_ID") or os.getenv("VITE_FIREBASE_PROJECT_ID")
+    if not project_id:
+        raise RuntimeError("FIREBASE_PROJECT_ID is required for the authenticated backend.")
+    if _apps:
+        return firestore.client()
+    raw_credentials = os.getenv("FIREBASE_ADMIN_CREDENTIALS_JSON")
+    if not raw_credentials:
+        raise RuntimeError("FIREBASE_ADMIN_CREDENTIALS_JSON is required for the authenticated backend.")
+    initialize_app(credentials.Certificate(json.loads(raw_credentials)), {"projectId": project_id})
+    return firestore.client()
+
+
+async def principal(request: Request) -> Principal:
+    authorization = request.headers.get("authorization", "")
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="A Firebase ID token is required.")
+    try:
+        decoded = auth.verify_id_token(authorization.removeprefix("Bearer "), check_revoked=True)
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="The Firebase ID token was not accepted.") from exc
+    return Principal(uid=decoded["uid"], email=decoded.get("email"), display_name=decoded.get("name"))
+
+
+def workspaces_ref():
+    return firebase_client().collection(ROOT).document(NAMESPACE).collection("workspaces")
+
+
+def workspace_ref(workspace_id: str):
+    return workspaces_ref().document(workspace_id)
+
+
+def member_ref(workspace_id: str, uid: str):
+    return workspace_ref(workspace_id).collection("members").document(uid)
+
+
+def require_role(workspace_id: str, user: Principal, roles: set[str]) -> dict:
+    member = member_ref(workspace_id, user.uid).get()
+    if not member.exists or (member.to_dict() or {}).get("role") not in roles:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your workspace role does not permit this action.")
+    return member.to_dict() or {}
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def write_audit(workspace_id: str, user: Principal, action: str, resource_type: str, resource_id: str, metadata: dict | None = None) -> None:
+    workspace_ref(workspace_id).collection("auditEvents").document().set({"action": action, "actorUid": user.uid, "workspaceId": workspace_id, "resourceType": resource_type, "resourceId": resource_id, "createdAt": now(), "metadata": metadata or {}})
+
+
+@lru_cache
 def release_metadata() -> dict:
-    release = os.getenv("HF_MODEL_REVISION")
     repository = os.getenv("HF_MODEL_REPO_ID")
-    dataset_release = os.getenv("DATASET_RELEASE_ID")
+    revision = os.getenv("HF_MODEL_REVISION")
     release_path = os.getenv("HF_MODEL_RELEASE_PATH")
-    if not release or not repository or not dataset_release or not release_path:
-        raise RuntimeError("A pinned HF_MODEL_REPO_ID, HF_MODEL_REVISION, HF_MODEL_RELEASE_PATH, and DATASET_RELEASE_ID are required before inference can start.")
-    return {"repository": repository, "revision": release, "releasePath": release_path.strip("/"), "modelRelease": f"{repository}@{release}:{release_path}", "datasetRelease": dataset_release, "normalizationVersion": os.getenv("NORMALIZATION_VERSION", "1.0")}
+    dataset_release = os.getenv("DATASET_RELEASE_ID")
+    if not repository or not revision or not release_path or not dataset_release:
+        raise RuntimeError("A pinned model repository, revision, release path, and dataset release are required before inference can start.")
+    return {"repository": repository, "revision": revision, "releasePath": release_path.strip("/"), "modelRelease": f"{repository}@{revision}:{release_path}", "datasetRelease": dataset_release, "normalizationVersion": os.getenv("NORMALIZATION_VERSION", "1.0")}
 
 
 class SequenceOnlyBaseline(nn.Module):
-    """Architecture fixed to the released Kaggle research baseline checkpoint."""
-
     def __init__(self) -> None:
         super().__init__()
         self.layers = nn.Sequential(nn.Linear(41, 128), nn.GELU(), nn.Dropout(0.15), nn.Linear(128, 1))
@@ -65,15 +148,16 @@ class SequenceOnlyBaseline(nn.Module):
 @lru_cache
 def load_sequence_baseline() -> tuple[SequenceOnlyBaseline, float]:
     metadata = release_metadata()
-    checkpoint = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/checkpoint.pt", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
-    calibration = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/calibration.json", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
-    state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    checkpoint_path = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/checkpoint.pt", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
+    calibration_path = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/calibration.json", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
+    state = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     if state.get("architecture") != "sequence_only_mlp_v1":
         raise RuntimeError("The pinned checkpoint architecture is not supported by this release loader.")
     model = SequenceOnlyBaseline()
     model.load_state_dict(state["state_dict"], strict=True)
     model.eval()
-    temperature = float(json.loads(open(calibration, encoding="utf-8").read())["temperature"])
+    with open(calibration_path, encoding="utf-8") as calibration_file:
+        temperature = float(json.load(calibration_file)["temperature"])
     if not 0.25 <= temperature <= 4.0:
         raise RuntimeError("The pinned calibration temperature is outside accepted bounds.")
     return model, temperature
@@ -92,26 +176,16 @@ def encode_variant(variant: Variant) -> tuple[torch.Tensor, bool]:
     return torch.from_numpy(features).unsqueeze(0), variant.protein_position > 5000
 
 
-def variant_key(variant: Variant) -> str:
-    return f"{variant.gene}:{variant.transcript}:p.{variant.reference_amino_acid.upper()}{variant.protein_position}{variant.alternate_amino_acid.upper()}"
-
-
 def score_variant(variant: Variant, model: SequenceOnlyBaseline, temperature: float, metadata: dict) -> dict:
     features, position_out_of_domain = encode_variant(variant)
     with torch.inference_mode():
         logit = float(model(features).item())
     probability = float(torch.sigmoid(torch.tensor(logit / temperature)).item())
     return {
-        "variantKey": variant_key(variant),
+        "variantKey": f"{variant.gene}:{variant.transcript}:p.{variant.reference_amino_acid.upper()}{variant.protein_position}{variant.alternate_amino_acid.upper()}",
         "gene": variant.gene,
         "pathogenicityProbability": probability,
-        "uncertainty": {
-            "epistemic": None,
-            "aleatoric": None,
-            "ood": position_out_of_domain,
-            "calibratedInterval": None,
-            "limitation": "This pinned research baseline applies temperature scaling but does not estimate per-variant uncertainty intervals.",
-        },
+        "uncertainty": {"epistemic": None, "aleatoric": None, "ood": position_out_of_domain, "calibratedInterval": None, "limitation": "This pinned research baseline applies temperature scaling but does not estimate per-variant uncertainty intervals."},
         "ddg": {"estimate": None, "interval": None},
         "modeOfAction": [],
         "modalities": {"structure": "missing", "conservation": "missing", "phenotype": "missing", "inferencePath": "sequence_only"},
@@ -128,19 +202,16 @@ def score_variant(variant: Variant, model: SequenceOnlyBaseline, temperature: fl
     }
 
 
-def verify_signature(raw_body: bytes, timestamp: str | None, signature: str | None) -> None:
-    secret = os.getenv("ORCHESTRATOR_TO_INFERENCE_SECRET")
-    if not secret or not timestamp or not signature:
-        raise HTTPException(status_code=401, detail="A signed internal request is required.")
+def process_analysis(workspace_id: str, analysis_id: str, payload: AnalysisPayload) -> None:
+    reference = workspace_ref(workspace_id).collection("analyses").document(analysis_id)
     try:
-        request_time = int(timestamp)
-    except ValueError as exc:
-        raise HTTPException(status_code=401, detail="The internal request timestamp is invalid.") from exc
-    if abs(time.time() - request_time) > 300:
-        raise HTTPException(status_code=401, detail="The internal request has expired.")
-    expected = hmac.new(secret.encode(), f"{timestamp}.{raw_body.decode()}".encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
-        raise HTTPException(status_code=401, detail="The internal request signature was not accepted.")
+        reference.update({"status": "running", "updatedAt": now()})
+        metadata = release_metadata()
+        model, temperature = load_sequence_baseline()
+        ranked = sorted((score_variant(variant, model, temperature, metadata) for variant in payload.variants), key=lambda item: item["pathogenicityProbability"], reverse=True)
+        reference.update({"status": "succeeded", "result": {"contractVersion": "1.0", "analysisId": analysis_id, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "expertReviewRequired": True, "rankedVariants": ranked}, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "updatedAt": now()})
+    except Exception as exc:
+        reference.update({"status": "failed", "errorCode": "INFERENCE_UNAVAILABLE", "failureReason": str(exc)[:240], "updatedAt": now()})
 
 
 @app.get("/health")
@@ -148,22 +219,100 @@ def health() -> dict:
     try:
         metadata = release_metadata()
         load_sequence_baseline()
-        return {"status": "ready", "service": "multimodal-inference", "releaseMode": "research_only_sequence_baseline", **metadata}
+        return {"status": "ready", "service": "locus-secure-backend", "releaseMode": "research_only_sequence_baseline", **metadata}
     except Exception as exc:
-        return {"status": "not_ready", "service": "multimodal-inference", "reason": str(exc)}
+        return {"status": "not_ready", "service": "locus-secure-backend", "reason": str(exc)}
+
+
+@app.post("/v1/workspaces", status_code=status.HTTP_201_CREATED)
+def create_workspace(request: CreateWorkspace, user: Principal = Depends(principal)) -> dict:
+    reference = workspaces_ref().document()
+    timestamp = now()
+    reference.set({"name": request.name, "ownerUid": user.uid, "createdAt": timestamp, "updatedAt": timestamp})
+    member_ref(reference.id, user.uid).set({"uid": user.uid, "role": "owner", "email": user.email, "createdAt": timestamp})
+    write_audit(reference.id, user, "workspace.created", "workspace", reference.id)
+    return {"id": reference.id, "name": request.name, "role": "owner", "createdAt": timestamp.isoformat()}
+
+
+@app.get("/v1/workspaces")
+def list_workspaces(user: Principal = Depends(principal)) -> dict:
+    output = []
+    for snapshot in workspaces_ref().stream():
+        membership = member_ref(snapshot.id, user.uid).get()
+        if membership.exists:
+            output.append({"id": snapshot.id, **(snapshot.to_dict() or {}), "role": (membership.to_dict() or {}).get("role")})
+    return {"workspaces": output}
+
+
+@app.post("/v1/workspaces/{workspace_id}/cases", status_code=status.HTTP_201_CREATED)
+def create_case(workspace_id: str, request: CreateCase, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin", "analyst"})
+    reference = workspace_ref(workspace_id).collection("cases").document()
+    timestamp = now()
+    reference.set({"name": request.name, "description": request.description, "retentionDays": request.retention_days, "createdByUid": user.uid, "createdAt": timestamp, "updatedAt": timestamp, "status": "draft"})
+    write_audit(workspace_id, user, "case.created", "case", reference.id)
+    return {"id": reference.id, "name": request.name, "status": "draft", "createdAt": timestamp.isoformat(), "updatedAt": timestamp.isoformat()}
+
+
+@app.get("/v1/workspaces/{workspace_id}/cases")
+def list_cases(workspace_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin", "analyst", "reviewer"})
+    cases = [{"id": snapshot.id, **(snapshot.to_dict() or {})} for snapshot in workspace_ref(workspace_id).collection("cases").order_by("updatedAt", direction=firestore.Query.DESCENDING).stream()]
+    return {"cases": cases}
+
+
+@app.post("/v1/analyses", status_code=status.HTTP_202_ACCEPTED)
+def create_analysis(payload: AnalysisPayload, background_tasks: BackgroundTasks, user: Principal = Depends(principal)) -> dict:
+    require_role(payload.workspace_id, user, {"owner", "admin", "analyst"})
+    case_reference = workspace_ref(payload.workspace_id).collection("cases").document(payload.case_id)
+    if not case_reference.get().exists:
+        raise HTTPException(status_code=404, detail="The requested case does not exist in this workspace.")
+    idempotency_reference = workspace_ref(payload.workspace_id).collection("idempotency").document(hashlib.sha256(payload.idempotency_key.encode()).hexdigest())
+    existing = idempotency_reference.get()
+    if existing.exists:
+        analysis_id = (existing.to_dict() or {}).get("analysisId")
+        return {"analysisId": analysis_id, "status": "queued", "expertReviewRequired": True, "safety": {"expertReviewRequired": True, "message": "Research decision support only. A qualified genetics professional must review every result with laboratory and clinical evidence."}}
+    analysis_reference = workspace_ref(payload.workspace_id).collection("analyses").document()
+    timestamp = now()
+    analysis_reference.set({"status": "queued", "caseId": payload.case_id, "createdByUid": user.uid, "createdAt": timestamp, "updatedAt": timestamp, "request": payload.model_dump(by_alias=True), "contractVersion": payload.contract_version, "expertReviewRequired": True})
+    idempotency_reference.set({"analysisId": analysis_reference.id, "createdAt": timestamp})
+    write_audit(payload.workspace_id, user, "analysis.submitted", "analysis", analysis_reference.id, {"variantCount": len(payload.variants), "hpoTermCount": len(payload.hpo_terms)})
+    background_tasks.add_task(process_analysis, payload.workspace_id, analysis_reference.id, payload)
+    return {"analysisId": analysis_reference.id, "status": "queued", "expertReviewRequired": True, "safety": {"expertReviewRequired": True, "message": "Research decision support only. A qualified genetics professional must review every result with laboratory and clinical evidence."}}
+
+
+@app.get("/v1/workspaces/{workspace_id}/analyses/{analysis_id}")
+def get_analysis(workspace_id: str, analysis_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin", "analyst", "reviewer"})
+    snapshot = workspace_ref(workspace_id).collection("analyses").document(analysis_id).get()
+    if not snapshot.exists:
+        raise HTTPException(status_code=404, detail="The requested analysis does not exist in this workspace.")
+    document = snapshot.to_dict() or {}
+    return {"analysisId": analysis_id, "status": document.get("status"), "expertReviewRequired": True, "modelRelease": document.get("modelRelease"), "datasetRelease": document.get("datasetRelease"), "result": document.get("result"), "errorCode": document.get("errorCode"), "safety": {"expertReviewRequired": True, "message": "Research decision support only. A qualified genetics professional must review every result with laboratory and clinical evidence."}}
 
 
 @app.post("/internal/v1/infer")
-async def infer(request: Request, x_request_timestamp: str | None = Header(default=None), x_request_signature: str | None = Header(default=None)) -> dict:
+async def internal_infer(request: Request, x_request_timestamp: str | None = Header(default=None), x_request_signature: str | None = Header(default=None)) -> dict:
     raw_body = await request.body()
-    verify_signature(raw_body, x_request_timestamp, x_request_signature)
+    secret = os.getenv("ORCHESTRATOR_TO_INFERENCE_SECRET")
+    if not secret or not x_request_timestamp or not x_request_signature:
+        raise HTTPException(status_code=401, detail="A signed internal request is required.")
     try:
-        internal_request = InternalRequest.model_validate_json(raw_body)
+        request_time = int(x_request_timestamp)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail="The internal request timestamp is invalid.") from exc
+    if abs(time.time() - request_time) > 300:
+        raise HTTPException(status_code=401, detail="The internal request has expired.")
+    expected = hmac.new(secret.encode(), f"{x_request_timestamp}.{raw_body.decode()}".encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, x_request_signature):
+        raise HTTPException(status_code=401, detail="The internal request signature was not accepted.")
+    try:
+        internal = InternalRequest.model_validate_json(raw_body)
         metadata = release_metadata()
         model, temperature = load_sequence_baseline()
+        ranked = sorted((score_variant(variant, model, temperature, metadata) for variant in internal.payload.variants), key=lambda item: item["pathogenicityProbability"], reverse=True)
+        return {"contractVersion": "1.0", "analysisId": internal.analysisId, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "expertReviewRequired": True, "rankedVariants": ranked}
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Inference is unavailable until a validated model release is pinned.") from exc
-    ranked = sorted((score_variant(variant, model, temperature, metadata) for variant in internal_request.payload.variants), key=lambda item: item["pathogenicityProbability"], reverse=True)
-    return {"contractVersion": "1.0", "analysisId": internal_request.analysisId, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "expertReviewRequired": True, "rankedVariants": ranked}
