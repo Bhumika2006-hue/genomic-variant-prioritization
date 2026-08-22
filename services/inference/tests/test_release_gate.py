@@ -95,3 +95,122 @@ def test_retention_policy_deletes_only_expired_cases():
         {"id": "missing-timestamp", "retentionDays": 1},
     ]
     assert app.retention_expired_case_ids(cases, evaluated_at) == ["expired"]
+
+
+def test_governance_routes_require_firebase_identity():
+    from fastapi.testclient import TestClient
+    import app
+
+    client = TestClient(app.app)
+    paths = [
+        ("get", "/v1/workspaces/ws/analyses/analysis/export"),
+        ("delete", "/v1/workspaces/ws/cases/case"),
+        ("get", "/v1/workspaces/ws/audit-events"),
+        ("post", "/v1/workspaces/ws/retention/execute"),
+    ]
+    for method, path in paths:
+        response = getattr(client, method)(path)
+        assert response.status_code == 401, (method, path, response.text)
+
+
+class _Snapshot:
+    def __init__(self, data=None, identifier="event-1"):
+        self._data = data or {}
+        self.id = identifier
+        self.exists = data is not None
+
+    def to_dict(self):
+        return self._data
+
+
+class _Document:
+    def __init__(self, identifier, snapshot=None):
+        self.id = identifier
+        self.snapshot = snapshot or _Snapshot(identifier=identifier)
+        self.writes = []
+
+    def get(self):
+        return self.snapshot
+
+    def set(self, data, **kwargs):
+        self.writes.append(("set", data, kwargs))
+
+    def update(self, data):
+        self.writes.append(("update", data, {}))
+
+    def delete(self):
+        self.writes.append(("delete", {}, {}))
+
+
+class _Collection:
+    def __init__(self, documents=None, default_snapshot=None):
+        self.documents = documents or {}
+        self.default_snapshot = default_snapshot
+        self.created = []
+
+    def document(self, identifier=None):
+        if identifier is None:
+            identifier = f"generated-{len(self.created) + 1}"
+            document = _Document(identifier)
+            self.created.append(document)
+            return document
+        return self.documents.get(identifier, _Document(identifier, self.default_snapshot or _Snapshot(identifier=identifier)))
+
+    def where(self, *args, **kwargs):
+        return self
+
+    def order_by(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
+        return self
+
+    def stream(self):
+        return list(self.documents.values())
+
+
+class _Workspace:
+    def __init__(self, collections):
+        self.collections = collections
+
+    def collection(self, name):
+        return self.collections.setdefault(name, _Collection())
+
+
+def test_authenticated_export_and_audit_use_scoped_mock_boundary(monkeypatch):
+    import app
+
+    user = app.Principal(uid="reviewer-1")
+    analysis = _Snapshot({"analysisId": "analysis-1", "modelRelease": "release-1"}, "analysis-1")
+    audit_event = _Snapshot({"action": "analysis.exported", "metadata": {"exportFormat": "json"}}, "event-1")
+    workspace = _Workspace({"analyses": _Collection({"analysis-1": _Document("analysis-1", analysis)}), "auditEvents": _Collection({"event-1": audit_event})})
+    monkeypatch.setattr(app, "workspace_ref", lambda workspace_id: workspace)
+    monkeypatch.setattr(app, "member_ref", lambda workspace_id, uid: _Document(uid, _Snapshot({"role": "reviewer"}, uid)))
+
+    exported = app.export_analysis("workspace-1", "analysis-1", user)
+    listed = app.list_audit_events("workspace-1", user)
+    assert exported["exportId"].startswith("generated-")
+    assert listed["events"][0]["metadata"] == {"exportFormat": "json"}
+    assert "firebaseToken" not in listed["events"][0]["metadata"]
+
+
+def test_authenticated_export_and_delete_return_not_found_or_delete_contract(monkeypatch):
+    import app
+
+    user = app.Principal(uid="owner-1")
+    missing_workspace = _Workspace({"analyses": _Collection(default_snapshot=_Snapshot(None, "missing"))})
+    monkeypatch.setattr(app, "workspace_ref", lambda workspace_id: missing_workspace)
+    monkeypatch.setattr(app, "member_ref", lambda workspace_id, uid: _Document(uid, _Snapshot({"role": "owner"}, uid)))
+    try:
+        app.export_analysis("workspace-1", "missing", user)
+        assert False, "missing analysis should raise"
+    except app.HTTPException as exc:
+        assert exc.status_code == 404
+
+    case = _Snapshot({"name": "case"}, "case-1")
+    workspace = _Workspace({"cases": _Collection({"case-1": _Document("case-1", case)}), "analyses": _Collection(), "deletions": _Collection()})
+    monkeypatch.setattr(app, "workspace_ref", lambda workspace_id: workspace)
+    deleted = app.delete_case("workspace-1", "case-1", user)
+    assert deleted["deleted"] is True
+    assert deleted["deletedAnalysisCount"] == 0
+    assert workspace.collections["deletions"].created[0].writes[0][1]["status"] == "requested"
