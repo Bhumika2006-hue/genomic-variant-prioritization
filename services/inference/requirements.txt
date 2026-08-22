@@ -1,8 +1,8 @@
 fastapi==0.115.12
+httpx==0.28.1
 uvicorn[standard]==0.34.0
 pydantic==2.10.6
 pydantic-settings==2.7.1
 torch==2.6.0
 huggingface-hub==0.29.3
 numpy==2.2.3
-
