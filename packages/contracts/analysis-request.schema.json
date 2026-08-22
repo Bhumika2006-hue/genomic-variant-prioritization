@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://genomic-variant-prioritization/contracts/analysis-request-v1.json",
+  "title": "AnalysisRequestV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "workspaceId", "caseId", "idempotencyKey", "variants", "hpoTerms"],
+  "properties": {
+    "contractVersion": {"const": "1.0"},
+    "workspaceId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "caseId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "idempotencyKey": {"type": "string", "minLength": 16, "maxLength": 128},
+    "variants": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["gene", "transcript", "proteinPosition", "referenceAminoAcid", "alternateAminoAcid"],
+        "properties": {
+          "gene": {"type": "string", "pattern": "^[A-Z0-9-]{1,32}$"},
+          "transcript": {"type": "string", "minLength": 3, "maxLength": 64},
+          "proteinPosition": {"type": "integer", "minimum": 1},
+          "referenceAminoAcid": {"type": "string", "pattern": "^[ACDEFGHIKLMNPQRSTVWY]$"},
+          "alternateAminoAcid": {"type": "string", "pattern": "^[ACDEFGHIKLMNPQRSTVWY]$"},
+          "genomeBuild": {"enum": ["GRCh37", "GRCh38"]},
+          "chromosome": {"type": "string", "maxLength": 8},
+          "position": {"type": "integer", "minimum": 1},
+          "referenceAllele": {"type": "string", "maxLength": 100},
+          "alternateAllele": {"type": "string", "maxLength": 100}
+        }
+      }
+    },
+    "hpoTerms": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {"type": "string", "pattern": "^HP:[0-9]{7}$"},
+      "uniqueItems": true
+    }
+  }
+}
+

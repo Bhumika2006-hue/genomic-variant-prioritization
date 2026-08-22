@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://genomic-variant-prioritization/contracts/inference-result-v1.json",
+  "title": "InferenceResultV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "analysisId", "modelRelease", "datasetRelease", "expertReviewRequired", "rankedVariants"],
+  "properties": {
+    "contractVersion": {"const": "1.0"},
+    "analysisId": {"type": "string"},
+    "modelRelease": {"type": "string"},
+    "datasetRelease": {"type": "string"},
+    "expertReviewRequired": {"const": true},
+    "rankedVariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["variantKey", "pathogenicityProbability", "uncertainty", "missingModalities", "provenance"],
+        "properties": {
+          "variantKey": {"type": "string"},
+          "pathogenicityProbability": {"type": "number", "minimum": 0, "maximum": 1},
+          "uncertainty": {"type": "object"},
+          "missingModalities": {"type": "array", "items": {"type": "string"}},
+          "provenance": {"type": "object"}
+        }
+      }
+    }
+  }
+}
+

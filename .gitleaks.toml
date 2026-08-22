@@ -1,0 +1,23 @@
+title = "Genomic Variant Prioritization secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "firebase-service-account"
+description = "Firebase Admin service-account private keys must not enter source control"
+regex = '''-----BEGIN PRIVATE KEY-----'''
+tags = ["key", "firebase"]
+
+[[rules]]
+id = "kaggle-api-token"
+description = "Kaggle API credentials must be stored in Kaggle secrets"
+regex = '''(?i)\bKGAT_[A-Za-z0-9_-]{20,}\b'''
+tags = ["key", "kaggle"]
+
+[[rules]]
+id = "huggingface-token"
+description = "Hugging Face tokens must be stored in provider secrets"
+regex = '''\bhf_[A-Za-z0-9]{20,}\b'''
+tags = ["key", "huggingface"]
+

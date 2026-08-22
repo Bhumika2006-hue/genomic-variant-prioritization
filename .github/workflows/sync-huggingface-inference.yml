@@ -1,0 +1,36 @@
+name: Sync Hugging Face Inference Service
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/inference/**"
+      - "ml/src/locus_ml/**"
+      - "packages/contracts/**"
+      - ".github/workflows/sync-huggingface-inference.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r services/inference/requirements.txt
+      - run: pip install huggingface-hub==0.29.3
+      - run: PYTHONPATH=services/inference pytest -q services/inference/tests
+      - name: Synchronize the inference service only
+        env:
+          HF_SPACE_TOKEN: ${{ secrets.HF_SPACE_TOKEN }}
+          HF_SPACE_REPO_ID: ${{ secrets.HF_SPACE_REPO_ID }}
+        run: python services/inference/scripts/sync_space.py
+      - name: Verify the synchronized service is reachable
+        env:
+          HF_SPACE_URL: ${{ secrets.HF_SPACE_URL }}
+        run: curl --fail --retry 8 --retry-delay 15 "$HF_SPACE_URL/health"
+

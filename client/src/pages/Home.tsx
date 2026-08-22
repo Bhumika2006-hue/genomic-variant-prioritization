@@ -1,33 +1,17 @@
-import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import { WorkspaceSelector } from "@/components/WorkspaceSelector";
+import { useWorkspaceData } from "@/hooks/useWorkspaceData";
+import { Activity, ArrowRight, Beaker, ChevronRight, CircleAlert, FilePlus2, FlaskConical, Loader2, ShieldCheck } from "lucide-react";
+import { useLocation } from "wouter";
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Workflow, Frontend Best Practices, Design Guide and Common Pitfalls
- */
 export default function Home() {
-  // The useAuth hook provides authentication state.
-  // To implement login/logout, call logout(), or start login from an event
-  // handler: onClick={() => startLogin()} (imported from "@/const"). Never call
-  // startLogin() during render (no href={startLogin()}) — it mints a one-time
-  // nonce cookie and must run only at the moment of navigation.
-  let { user, loading, error, isAuthenticated, logout } = useAuth();
-
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
-
-  return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
-      </main>
-    </div>
-  );
+  const [, navigate] = useLocation();
+  const data = useWorkspaceData();
+  return <div className="space-y-7"><section className="grid gap-6 rounded-2xl border border-[#ded8ce] bg-[#fffefa] p-6 shadow-[0_8px_30px_rgba(39,48,44,.04)] lg:grid-cols-[1.25fr_.75fr] lg:p-8"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#708177]">Scientific workspace</p><h1 className="mt-2 max-w-xl font-serif text-4xl font-semibold leading-[1.02] tracking-[-0.045em] text-[#27302c]">Variant evidence, structured for review.</h1><p className="mt-4 max-w-2xl text-sm leading-6 text-[#68736a]">Locus combines explicitly available structure, conservation, and phenotype evidence under a versioned model release. Every result carries uncertainty, provenance, and a non-optional expert review requirement.</p><div className="mt-6 flex flex-wrap gap-3"><Button onClick={() => navigate("/cases")} className="bg-[#2f5b4a] hover:bg-[#254938]"><FilePlus2 size={16} /> Create or open a case</Button><Button onClick={() => navigate("/evidence")} variant="outline">Review evidence policy <ArrowRight size={15} /></Button></div></div><div className="rounded-xl border border-[#d9e3d6] bg-[#f3f7f0] p-5"><div className="flex items-center gap-2 text-sm font-semibold text-[#31543e]"><ShieldCheck size={17} /> Decision-support guardrail</div><p className="mt-3 text-sm leading-6 text-[#55705e]">Analysis output cannot be used as a diagnosis. Uncertainty, missing modalities, and out-of-distribution flags remain visible alongside all ranked findings.</p><button onClick={() => navigate("/releases")} className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#386247] hover:underline">View release provenance <ChevronRight size={14} /></button></div></section>
+  <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#708177]">Active scope</p><h2 className="mt-1 font-serif text-2xl font-semibold tracking-[-0.025em]">{data.activeWorkspace?.name || "No workspace selected"}</h2></div><WorkspaceSelector workspaces={data.workspaces} activeWorkspaceId={data.activeWorkspaceId} onChange={data.setActiveWorkspaceId} /></section>
+  {data.error ? <div className="rounded-xl border border-[#efd1ca] bg-[#fff5f2] px-4 py-3 text-sm text-[#9d3e35]"><CircleAlert className="mr-2 inline" size={16} />{data.error}</div> : <section className="grid gap-4 sm:grid-cols-3"><Metric icon={Beaker} label="Workspace cases" value={data.loading ? "…" : String(data.cases.length)} note="Access-controlled case records" /><Metric icon={Activity} label="Analyses ready" value="—" note="Available after protected service connection" /><Metric icon={FlaskConical} label="Pinned release" value="—" note="Required before inference is enabled" /></section>}
+  <section className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]"><div className="rounded-2xl border border-[#ded8ce] bg-[#fffefa]"><div className="flex items-center justify-between border-b border-[#ebe5db] px-5 py-4"><div><h2 className="font-serif text-xl font-semibold">Recent cases</h2><p className="mt-0.5 text-xs text-[#738076]">Workspace-scoped records only</p></div><button onClick={() => navigate("/cases")} className="text-xs font-semibold text-[#3c694a] hover:underline">Open registry</button></div>{data.loading ? <div className="grid h-48 place-items-center"><Loader2 className="animate-spin text-[#668573]" /></div> : data.cases.length ? <div className="divide-y divide-[#f0ece5]">{data.cases.slice(0, 4).map(item => <button key={item.id} onClick={() => navigate(`/cases/${item.id}/analysis`)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#fbfaf7]"><div className="min-w-0"><p className="font-semibold text-[#33453a]">{item.name}</p><p className="mt-0.5 truncate text-xs text-[#748078]">{item.description || "No research note recorded."}</p></div><span className="flex items-center gap-1 text-xs font-semibold text-[#52715d]">Analyze <ArrowRight size={14} /></span></button>)}</div> : <div className="px-5 py-12 text-center"><p className="font-serif text-lg font-semibold">No case data is exposed yet.</p><p className="mt-1 text-sm text-[#6d756e]">Create a tenant-isolated case before starting an analysis.</p></div>}</div><div className="rounded-2xl border border-[#ded8ce] bg-[#fbfaf7] p-5"><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#708177]">Review protocol</p><ol className="mt-4 space-y-4"><Step number="01" text="Scope the workspace and case." /><Step number="02" text="Normalize variant and phenotype inputs." /><Step number="03" text="Interpret versioned evidence with an expert." /></ol></div></section></div>;
 }
+
+function Metric({ icon: Icon, label, value, note }: { icon: typeof Beaker; label: string; value: string; note: string }) { return <div className="rounded-xl border border-[#ded8ce] bg-[#fffefa] p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-[0.13em] text-[#788179]">{label}</span><Icon size={16} className="text-[#668573]" /></div><p className="mt-3 font-serif text-3xl font-semibold">{value}</p><p className="mt-1 text-xs leading-5 text-[#6f7871]">{note}</p></div>; }
+function Step({ number, text }: { number: string; text: string }) { return <li className="flex gap-3"><span className="font-mono text-xs text-[#8aa091]">{number}</span><p className="text-sm leading-5 text-[#56635a]">{text}</p></li>; }
