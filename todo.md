@@ -27,3 +27,5 @@
 - [ ] Simplify production routing to Vercel frontend → authenticated Hugging Face backend; do not provision or require Render for the initial release.
 - [ ] Merge orchestration and inference behind the Hugging Face service boundary, preserving Firebase token verification, signed internal calls, and private release gating.
 - [ ] Update Vercel runtime configuration to use the single Hugging Face backend origin and verify the deployed frontend/API contract.
+- [ ] Route analysis execution through the signed internal inference boundary and test the authenticated submission-to-result path with pinned release gating.
+- [ ] Trigger and verify a Vercel redeploy after the backend-origin environment update, including a documented frontend-to-backend smoke test.

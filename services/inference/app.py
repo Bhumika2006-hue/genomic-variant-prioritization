@@ -6,6 +6,8 @@ import json
 import os
 import time
 from datetime import datetime, timezone
+
+import httpx
 from functools import lru_cache
 from typing import Literal
 
@@ -202,14 +204,25 @@ def score_variant(variant: Variant, model: SequenceOnlyBaseline, temperature: fl
     }
 
 
+def dispatch_signed_inference(workspace_id: str, analysis_id: str, payload: AnalysisPayload) -> dict:
+    secret = os.getenv("ORCHESTRATOR_TO_INFERENCE_SECRET")
+    if not secret:
+        raise RuntimeError("The internal inference signing secret is not configured.")
+    request_body = json.dumps({"workspaceId": workspace_id, "analysisId": analysis_id, "payload": payload.model_dump(by_alias=True)}, separators=(",", ":"))
+    timestamp = str(int(time.time()))
+    signature = hmac.new(secret.encode(), f"{timestamp}.{request_body}".encode(), hashlib.sha256).hexdigest()
+    internal_url = os.getenv("INTERNAL_INFERENCE_URL", "http://127.0.0.1:7860/internal/v1/infer")
+    response = httpx.post(internal_url, content=request_body, headers={"Content-Type": "application/json", "X-Request-Timestamp": timestamp, "X-Request-Signature": signature}, timeout=120)
+    response.raise_for_status()
+    return response.json()
+
+
 def process_analysis(workspace_id: str, analysis_id: str, payload: AnalysisPayload) -> None:
     reference = workspace_ref(workspace_id).collection("analyses").document(analysis_id)
     try:
         reference.update({"status": "running", "updatedAt": now()})
-        metadata = release_metadata()
-        model, temperature = load_sequence_baseline()
-        ranked = sorted((score_variant(variant, model, temperature, metadata) for variant in payload.variants), key=lambda item: item["pathogenicityProbability"], reverse=True)
-        reference.update({"status": "succeeded", "result": {"contractVersion": "1.0", "analysisId": analysis_id, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "expertReviewRequired": True, "rankedVariants": ranked}, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "updatedAt": now()})
+        result = dispatch_signed_inference(workspace_id, analysis_id, payload)
+        reference.update({"status": "succeeded", "result": result, "modelRelease": result.get("modelRelease"), "datasetRelease": result.get("datasetRelease"), "updatedAt": now()})
     except Exception as exc:
         reference.update({"status": "failed", "errorCode": "INFERENCE_UNAVAILABLE", "failureReason": str(exc)[:240], "updatedAt": now()})
 
