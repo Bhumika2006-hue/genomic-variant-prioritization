@@ -6,6 +6,7 @@
 - [x] Preserve all existing shared-Firebase applications by isolating Locus data under a dedicated top-level namespace and by making no changes to unrelated Firestore collections, Authentication users, or rule paths.
 - [x] Preserve the shared Firestore global default-deny rule and enforce all Locus data access through the Firebase-verified orchestration service rather than browser-side Firestore calls.
 - [x] Document and test the final shared-Firebase server-only access model: browser Authentication only, global Firestore default deny, Firebase Admin SDK persistence exclusively under `locus/variant-prioritization`.
+- [ ] Retain all Kaggle training checkpoints and release artifacts in Kaggle Outputs, then download and publish the completed model and processed-data releases to the private Hugging Face repositories from the secure local environment.
 - [ ] Implement Firebase Authentication as the mandatory shared identity provider, including frontend sign-in state and server-side Firebase ID-token verification.
 - [ ] Define Firestore security rules and tenant-isolated workspace, membership, case, analysis, result, model-release, export, deletion, and immutable audit-event data contracts.
 - [ ] Implement role-aware workspace and case APIs with ownership checks, idempotency keys, retention/deletion controls, and redacted structured audit events.

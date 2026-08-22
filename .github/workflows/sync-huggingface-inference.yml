@@ -29,8 +29,8 @@ jobs:
           HF_SPACE_TOKEN: ${{ secrets.HF_SPACE_TOKEN }}
           HF_SPACE_REPO_ID: ${{ secrets.HF_SPACE_REPO_ID }}
         run: python services/inference/scripts/sync_space.py
-      - name: Verify the synchronized service is reachable
+      - name: Verify the synchronized private Space runtime
         env:
-          HF_SPACE_URL: ${{ secrets.HF_SPACE_URL }}
-        run: curl --fail --retry 8 --retry-delay 15 "$HF_SPACE_URL/health"
-
+          HF_TOKEN: ${{ secrets.HF_SPACE_TOKEN }}
+          HF_SPACE_REPO_ID: ${{ secrets.HF_SPACE_REPO_ID }}
+        run: python scripts/check_huggingface_space.py
