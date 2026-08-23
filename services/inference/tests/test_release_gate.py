@@ -178,7 +178,7 @@ def test_analysis_dispatch_uses_hmac_signed_internal_route(monkeypatch):
         contractVersion="1.0",
         workspaceId="workspace-1",
         caseId="case-1",
-        idempotencyKey="idempotency-123",
+        idempotencyKey="test-request-key",
         variants=[app.Variant(gene="GENE", transcript="NM_000001.1", proteinPosition=42, referenceAminoAcid="R", alternateAminoAcid="W")],
         hpoTerms=["HP:0001250"],
     )
