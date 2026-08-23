@@ -6,7 +6,7 @@ import { ReactNode, useState } from "react";
 import { useLocation } from "wouter";
 
 const navigation = [
-  { label: "Overview", path: "/", icon: LayoutDashboard },
+  { label: "Overview", path: "/app", icon: LayoutDashboard },
   { label: "Cases", path: "/cases", icon: FileArchive },
   { label: "Evidence", path: "/evidence", icon: FlaskConical },
   { label: "Releases", path: "/releases", icon: BookOpenText },
@@ -22,7 +22,7 @@ export function ScientificShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#f7f5f0] text-[#27302c]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-[#e7e1d7] bg-[#fbfaf7] px-4 py-5 lg:flex">
-        <button onClick={() => navigate("/")} className="flex items-center gap-3 rounded-xl px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]">
+        <button onClick={() => navigate("/app")} className="flex items-center gap-3 rounded-xl px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#2f5b4a] text-[#f9f5e9] shadow-sm"><Beaker size={18} /></span>
           <span>
             <span className="block font-serif text-[18px] font-semibold tracking-[-0.02em]">Locus</span>
@@ -67,4 +67,3 @@ export function ScientificShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
-

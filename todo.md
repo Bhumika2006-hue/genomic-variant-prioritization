@@ -62,3 +62,5 @@
 - [x] Repair the GitHub Actions web quality setup so pnpm is defined in one authoritative location and hosted TypeScript/Vitest checks can run.
 - [x] Make Firebase client configuration tests deterministic in GitHub Actions without embedding public or private provider configuration in the repository.
 - [x] Replace high-entropy placeholder strings in committed tests with clearly non-secret fixtures so secret scanning passes without weakening scanning coverage.
+- [x] Create a public SaaS-style Locus landing page with product value, workflow, privacy assurance, research-use boundary, and secure workspace entry—without technical implementation or repository links.
+- [x] Refactor public landing CTAs to use valid accessible link/button composition and add focused route-level regression coverage for public and secure-entry paths.
