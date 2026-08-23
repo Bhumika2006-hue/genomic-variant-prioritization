@@ -19,6 +19,10 @@ This project intentionally does not commit a `.env.example` file because the man
 | `HF_MODEL_REPO_ID` | Hugging Face inference | Private Hugging Face model repository | Server only |
 | `HF_MODEL_REVISION` | Hugging Face inference | Validated immutable release revision | Server only |
 | `DATASET_RELEASE_ID` | Hugging Face inference | Validated private dataset release | Server only |
+| `MODEL_RELEASE_LIFECYCLE_STATE` | Hugging Face inference | `research_ready` only for an activatable release | Server only |
+| `MODEL_RELEASE_APPROVAL_STATE` | Hugging Face inference | Documented scientific-review state | Server only |
+| `MODEL_RELEASE_APPROVAL_REFERENCE` | Hugging Face inference | Immutable review or release reference | Server only |
+| `MODEL_CALIBRATION_ARTIFACT` | Hugging Face inference | Pinned calibration artifact path within the release | Server only |
+| `MODEL_CALIBRATION_VALIDATION_SPLIT` | Hugging Face inference | Evaluation split used for calibration | Server only |
 | `HF_TOKEN` / `HF_SPACE_TOKEN` | Kaggle, CI, Hugging Face | Fine-grained Hugging Face token | Secret; never commit |
 | `VERCEL_TOKEN` | Vercel deployment automation | Vercel API token | Secret; never commit |
-

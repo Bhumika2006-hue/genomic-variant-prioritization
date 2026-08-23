@@ -20,7 +20,7 @@ from huggingface_hub import hf_hub_download
 from pydantic import BaseModel, ConfigDict, Field
 from torch import nn
 
-app = FastAPI(title="Locus Secure Variant Workspace", version="1.1.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="Locus Secure Variant Workspace", version="1.2.0", docs_url=None, redoc_url=None)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()],
@@ -31,6 +31,7 @@ app.add_middleware(
 
 NAMESPACE = "variant-prioritization"
 ROOT = "locus"
+RELEASE_STATES = {"draft", "shadow", "research_ready", "retired", "revoked"}
 
 
 class Principal(BaseModel):
@@ -162,7 +163,19 @@ def write_audit(workspace_id: str, user: Principal, action: str, resource_type: 
 
 def persist_model_release(metadata: dict) -> None:
     release_id = hashlib.sha256(metadata["modelRelease"].encode()).hexdigest()[:32]
-    firebase_client().collection(ROOT).document(NAMESPACE).collection("modelReleases").document(release_id).set({"releaseId": release_id, "modelRelease": metadata["modelRelease"], "datasetRelease": metadata["datasetRelease"], "normalizationVersion": metadata["normalizationVersion"], "releaseMode": "research_only_sequence_baseline", "createdAt": now(), "immutable": True}, merge=True)
+    firebase_client().collection(ROOT).document(NAMESPACE).collection("modelReleases").document(release_id).set({
+        "releaseId": release_id,
+        "modelRelease": metadata["modelRelease"],
+        "datasetRelease": metadata["datasetRelease"],
+        "normalizationVersion": metadata["normalizationVersion"],
+        "releaseMode": metadata["releaseMode"],
+        "lifecycleState": metadata["lifecycleState"],
+        "approval": metadata["approval"],
+        "modalities": metadata["modalities"],
+        "calibration": metadata["calibration"],
+        "createdAt": now(),
+        "immutable": True,
+    }, merge=True)
 
 
 @lru_cache
@@ -173,7 +186,40 @@ def release_metadata() -> dict:
     dataset_release = os.getenv("DATASET_RELEASE_ID")
     if not repository or not revision or not release_path or not dataset_release:
         raise RuntimeError("A pinned model repository, revision, release path, and dataset release are required before inference can start.")
-    return {"repository": repository, "revision": revision, "releasePath": release_path.strip("/"), "modelRelease": f"{repository}@{revision}:{release_path}", "datasetRelease": dataset_release, "normalizationVersion": os.getenv("NORMALIZATION_VERSION", "1.0")}
+    lifecycle_state = os.getenv("MODEL_RELEASE_LIFECYCLE_STATE", "research_ready").strip()
+    if lifecycle_state not in RELEASE_STATES:
+        raise RuntimeError("MODEL_RELEASE_LIFECYCLE_STATE is invalid for the configured release.")
+    return {
+        "repository": repository,
+        "revision": revision,
+        "releasePath": release_path.strip("/"),
+        "modelRelease": f"{repository}@{revision}:{release_path}",
+        "datasetRelease": dataset_release,
+        "normalizationVersion": os.getenv("NORMALIZATION_VERSION", "1.0"),
+        "releaseMode": "research_only_sequence_baseline",
+        "lifecycleState": lifecycle_state,
+        "approval": {
+            "state": os.getenv("MODEL_RELEASE_APPROVAL_STATE", "baseline_reviewed"),
+            "reference": os.getenv("MODEL_RELEASE_APPROVAL_REFERENCE", "sequence-only-baseline"),
+        },
+        "calibration": {
+            "method": "temperature_scaling",
+            "artifact": os.getenv("MODEL_CALIBRATION_ARTIFACT", f"{release_path.strip('/')}/calibration.json"),
+            "validationSplit": os.getenv("MODEL_CALIBRATION_VALIDATION_SPLIT", "gene_held_out"),
+            "temperatureSource": "calibration.json",
+        },
+        "modalities": {
+            "sequence": {"state": "available", "artifact": dataset_release, "sourceArtifact": f"{release_path.strip('/')}/feature_config.json", "coverage": "released amino-acid substitution and capped position baseline"},
+            "conservation": {"state": "unreleased", "artifact": None, "sourceArtifact": None, "coverage": "not included in this pinned baseline"},
+            "phenotype": {"state": "unreleased", "artifact": None, "sourceArtifact": None, "coverage": "not included in this pinned baseline"},
+            "structure": {"state": "unreleased", "artifact": None, "sourceArtifact": None, "coverage": "not included in this pinned baseline"},
+        },
+    }
+
+
+def require_research_ready_release(metadata: dict) -> None:
+    if metadata.get("lifecycleState") != "research_ready":
+        raise RuntimeError("Only research-ready model releases may be activated for protected analysis inference.")
 
 
 class SequenceOnlyBaseline(nn.Module):
@@ -188,6 +234,7 @@ class SequenceOnlyBaseline(nn.Module):
 @lru_cache
 def load_sequence_baseline() -> tuple[SequenceOnlyBaseline, float]:
     metadata = release_metadata()
+    require_research_ready_release(metadata)
     checkpoint_path = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/checkpoint.pt", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
     calibration_path = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/calibration.json", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
     state = torch.load(checkpoint_path, map_location="cpu", weights_only=True)

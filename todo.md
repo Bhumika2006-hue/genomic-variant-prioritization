@@ -46,3 +46,7 @@
 - [x] Configure the backend to use the existing Firestore Enterprise `default` database identifier rather than the absent `(default)` database path.
 - [x] Add explicit API-contract tests against the published analysis and inference-result schemas for protected request and response payloads.
 - [x] Check in and document the production-like authenticated smoke test as a repeatable script, then run it after deployment.
+- [x] Correct public documentation to describe the deployed release as a sequence-only research baseline and the current single-backend topology.
+- [x] Add modality-level model-release governance with lifecycle state, source artifacts, coverage, calibration, and approval metadata.
+- [x] Prevent non-research-ready releases from being activated for protected analysis dispatch.
+- [x] Persist explicit calibration and source-artifact metadata in the active model-release record, with regression coverage.

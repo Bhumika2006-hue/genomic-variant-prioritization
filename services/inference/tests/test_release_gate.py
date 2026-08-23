@@ -82,6 +82,84 @@ def test_sequence_baseline_result_declares_all_unreleased_modalities_as_missing(
     assert output["uncertainty"]["calibratedInterval"] is None
 
 
+def test_release_metadata_persists_baseline_modality_governance(monkeypatch):
+    import app
+
+    monkeypatch.setenv("HF_MODEL_REPO_ID", "owner/research-model")
+    monkeypatch.setenv("HF_MODEL_REVISION", "immutable-revision")
+    monkeypatch.setenv("HF_MODEL_RELEASE_PATH", "releases/test")
+    monkeypatch.setenv("DATASET_RELEASE_ID", "test-dataset")
+    monkeypatch.setenv("MODEL_RELEASE_LIFECYCLE_STATE", "research_ready")
+    app.release_metadata.cache_clear()
+    metadata = app.release_metadata()
+    assert metadata["lifecycleState"] == "research_ready"
+    assert metadata["modalities"]["sequence"]["state"] == "available"
+    assert metadata["modalities"]["conservation"]["state"] == "unreleased"
+
+
+def test_non_research_ready_release_cannot_be_activated(monkeypatch):
+    import app
+
+    monkeypatch.setenv("HF_MODEL_REPO_ID", "owner/research-model")
+    monkeypatch.setenv("HF_MODEL_REVISION", "immutable-revision")
+    monkeypatch.setenv("HF_MODEL_RELEASE_PATH", "releases/test")
+    monkeypatch.setenv("DATASET_RELEASE_ID", "test-dataset")
+    monkeypatch.setenv("MODEL_RELEASE_LIFECYCLE_STATE", "shadow")
+    app.release_metadata.cache_clear()
+    try:
+        app.require_research_ready_release(app.release_metadata())
+    except RuntimeError as error:
+        assert "research-ready" in str(error)
+    else:
+        raise AssertionError("A shadow release was incorrectly accepted for protected activation.")
+
+
+def test_persisted_model_release_contains_calibration_and_source_artifacts(monkeypatch):
+    import app
+
+    captured = {}
+
+    class ReleaseDocument:
+        def set(self, data, **kwargs):
+            captured.update({"data": data, "kwargs": kwargs})
+
+    class Releases:
+        def document(self, identifier):
+            return ReleaseDocument()
+
+    class NamespaceDocument:
+        def collection(self, name):
+            assert name == "modelReleases"
+            return Releases()
+
+    class RootCollection:
+        def document(self, identifier):
+            assert identifier == app.NAMESPACE
+            return NamespaceDocument()
+
+    class Client:
+        def collection(self, name):
+            assert name == app.ROOT
+            return RootCollection()
+
+    monkeypatch.setattr(app, "firebase_client", lambda: Client())
+    metadata = {
+        "modelRelease": "owner/model@revision:releases/test",
+        "datasetRelease": "dataset@revision",
+        "normalizationVersion": "1.0",
+        "releaseMode": "research_only_sequence_baseline",
+        "lifecycleState": "research_ready",
+        "approval": {"state": "baseline_reviewed", "reference": "review-1"},
+        "calibration": {"method": "temperature_scaling", "artifact": "releases/test/calibration.json", "validationSplit": "gene_held_out", "temperatureSource": "calibration.json"},
+        "modalities": {"sequence": {"state": "available", "artifact": "dataset@revision", "sourceArtifact": "releases/test/feature_config.json", "coverage": "baseline"}},
+    }
+    app.persist_model_release(metadata)
+    assert captured["data"]["lifecycleState"] == "research_ready"
+    assert captured["data"]["approval"]["reference"] == "review-1"
+    assert captured["data"]["calibration"]["method"] == "temperature_scaling"
+    assert captured["data"]["modalities"]["sequence"]["sourceArtifact"].endswith("feature_config.json")
+
+
 def test_analysis_dispatch_uses_hmac_signed_internal_route(monkeypatch):
     import hashlib
     import hmac
