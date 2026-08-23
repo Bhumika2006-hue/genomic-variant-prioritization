@@ -20,7 +20,7 @@ from huggingface_hub import hf_hub_download
 from pydantic import BaseModel, ConfigDict, Field
 from torch import nn
 
-from conservation import conservation_abstention
+from conservation import conservation_abstention, shadow_conservation_observation, shadow_lookup_enabled
 
 app = FastAPI(title="Locus Secure Variant Workspace", version="1.2.0", docs_url=None, redoc_url=None)
 app.add_middleware(
@@ -78,6 +78,11 @@ class InternalRequest(BaseModel):
     workspaceId: str
     analysisId: str
     payload: AnalysisPayload
+
+
+class ShadowConservationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    variant: Variant
 
 
 @lru_cache
@@ -487,3 +492,40 @@ async def internal_infer(request: Request, x_request_timestamp: str | None = Hea
         raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Inference is unavailable until a validated model release is pinned.") from exc
+
+
+@app.post("/internal/v1/shadow/conservation")
+async def shadow_conservation(request: Request, x_request_timestamp: str | None = Header(default=None), x_request_signature: str | None = Header(default=None)) -> dict:
+    """Return a locally indexed phyloP observation for an isolated shadow candidate only.
+
+    This endpoint accepts the same signed service-to-service contract as inference,
+    but it is unavailable unless the process is explicitly configured as a shadow
+    candidate. It never invokes the active baseline scorer or returns a probability.
+    """
+    raw_body = await request.body()
+    secret = os.getenv("ORCHESTRATOR_TO_INFERENCE_SECRET")
+    if not secret or not x_request_timestamp or not x_request_signature:
+        raise HTTPException(status_code=401, detail="A signed internal request is required.")
+    try:
+        request_time = int(x_request_timestamp)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail="The internal request timestamp is invalid.") from exc
+    if abs(time.time() - request_time) > 300:
+        raise HTTPException(status_code=401, detail="The internal request has expired.")
+    expected = hmac.new(secret.encode(), f"{x_request_timestamp}.{raw_body.decode()}".encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, x_request_signature):
+        raise HTTPException(status_code=401, detail="The internal request signature was not accepted.")
+    if not shadow_lookup_enabled():
+        raise HTTPException(status_code=404, detail="Conservation shadow lookup is not enabled for this release.")
+    try:
+        payload = ShadowConservationRequest.model_validate_json(raw_body)
+        observation = shadow_conservation_observation(
+            genome_build=payload.variant.genome_build,
+            chromosome=payload.variant.chromosome,
+            position=payload.variant.position,
+        )
+        return {"shadowOnly": True, "expertReviewRequired": True, "observation": observation}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Shadow conservation observation is unavailable until its local artifact is validated.") from exc

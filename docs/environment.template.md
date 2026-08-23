@@ -24,5 +24,9 @@ This project intentionally does not commit a `.env.example` file because the man
 | `MODEL_RELEASE_APPROVAL_REFERENCE` | Hugging Face inference | Immutable review or release reference | Server only |
 | `MODEL_CALIBRATION_ARTIFACT` | Hugging Face inference | Pinned calibration artifact path within the release | Server only |
 | `MODEL_CALIBRATION_VALIDATION_SPLIT` | Hugging Face inference | Evaluation split used for calibration | Server only |
+| `CONSERVATION_SHADOW_ENABLED` | Shadow research candidate only | `false` for the active sequence-only baseline; explicit `true` only in an isolated shadow environment | Server only |
+| `CONSERVATION_SHADOW_RELEASE_MODE` | Shadow research candidate only | Literal `shadow`; prevents lookup from running as a protected release | Server only |
+| `CONSERVATION_ARTIFACT_DIRECTORY` | Shadow research candidate only | Locally staged, checksum-validated private artifact directory; never a remote request URL | Server only |
+| `CONSERVATION_ARTIFACT_RELEASE_ID` | Shadow research candidate only | Pinned private artifact release identifier | Server only |
 | `HF_TOKEN` / `HF_SPACE_TOKEN` | Kaggle, CI, Hugging Face | Fine-grained Hugging Face token | Secret; never commit |
 | `VERCEL_TOKEN` | Vercel deployment automation | Vercel API token | Secret; never commit |

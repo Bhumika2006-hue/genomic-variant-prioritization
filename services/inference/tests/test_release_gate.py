@@ -27,6 +27,40 @@ def test_internal_inference_requires_a_signed_request(monkeypatch):
     assert response.status_code == 401
 
 
+def test_active_baseline_does_not_expose_shadow_conservation_without_explicit_shadow_configuration(monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    import time
+    import app
+
+    monkeypatch.setenv("ORCHESTRATOR_TO_INFERENCE_SECRET", "x" * 32)
+    monkeypatch.delenv("CONSERVATION_SHADOW_ENABLED", raising=False)
+    request_body = json.dumps(
+        {
+            "variant": {
+                "gene": "GENE",
+                "transcript": "NM_000001.1",
+                "proteinPosition": 42,
+                "referenceAminoAcid": "R",
+                "alternateAminoAcid": "W",
+                "genomeBuild": "GRCh38",
+                "chromosome": "17",
+                "position": 43044295,
+            }
+        },
+        separators=(",", ":"),
+    )
+    timestamp = str(int(time.time()))
+    signature = hmac.new(("x" * 32).encode(), f"{timestamp}.{request_body}".encode(), hashlib.sha256).hexdigest()
+    response = TestClient(app.app).post(
+        "/internal/v1/shadow/conservation",
+        content=request_body,
+        headers={"Content-Type": "application/json", "X-Request-Timestamp": timestamp, "X-Request-Signature": signature},
+    )
+    assert response.status_code == 404
+
+
 def test_principal_accepts_proxy_safe_firebase_header(monkeypatch):
     from starlette.requests import Request
     import app
@@ -86,6 +120,37 @@ def test_sequence_baseline_result_declares_all_unreleased_modalities_as_missing(
     assert output["missingModalities"] == ["structure", "conservation", "phenotype"]
     assert output["ddg"]["estimate"] is None
     assert output["uncertainty"]["calibratedInterval"] is None
+
+
+def test_shadow_lookup_configuration_cannot_change_active_sequence_baseline_output(monkeypatch):
+    import app
+
+    monkeypatch.setenv("HF_MODEL_REPO_ID", "owner/research-model")
+    monkeypatch.setenv("HF_MODEL_REVISION", "immutable-revision")
+    monkeypatch.setenv("HF_MODEL_RELEASE_PATH", "releases/test")
+    monkeypatch.setenv("DATASET_RELEASE_ID", "test-dataset")
+    monkeypatch.setenv("CONSERVATION_SHADOW_ENABLED", "true")
+    monkeypatch.setenv("CONSERVATION_SHADOW_RELEASE_MODE", "shadow")
+    app.release_metadata.cache_clear()
+    model = app.SequenceOnlyBaseline()
+    output = app.score_variant(
+        app.Variant(
+            gene="GENE",
+            transcript="NM_000001.1",
+            protein_position=42,
+            reference_amino_acid="R",
+            alternate_amino_acid="W",
+            genome_build="GRCh38",
+            chromosome="17",
+            position=43044295,
+        ),
+        model,
+        1.0,
+        app.release_metadata(),
+    )
+    assert output["modalities"]["inferencePath"] == "sequence_only"
+    assert output["modalities"]["conservation"] == "missing"
+    assert output["conservationAbstention"]["state"] == "unreleased"
 
 
 def test_release_metadata_persists_baseline_modality_governance(monkeypatch):

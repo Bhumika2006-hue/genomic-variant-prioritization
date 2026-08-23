@@ -55,8 +55,8 @@
 - [x] Add backend conservation-artifact schema validation and explicit abstention behavior for absent, mismatched, or unreleased scores, including the Hugging Face build context and startup verification.
 - [ ] Implement a deterministic offline lookup layer backed only by the validated private conservation artifact and expose it only to a non-active research/shadow candidate release.
 - [ ] Build a reproducible masked-fusion conservation workflow with held-out evaluation, calibration, expert review, and governed release promotion before any multimodal probability can activate.
-- [ ] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
+- [x] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
 - [x] Add the `jsonschema` dependency required by the committed inference contract tests so the Hugging Face synchronization gate can execute remotely.
-- [ ] Repair the GitHub Actions web quality setup so pnpm is defined in one authoritative location and hosted TypeScript/Vitest checks can run.
-- [ ] Make Firebase client configuration tests deterministic in GitHub Actions without embedding public or private provider configuration in the repository.
-- [ ] Replace high-entropy placeholder strings in committed tests with clearly non-secret fixtures so secret scanning passes without weakening scanning coverage.
+- [x] Repair the GitHub Actions web quality setup so pnpm is defined in one authoritative location and hosted TypeScript/Vitest checks can run.
+- [x] Make Firebase client configuration tests deterministic in GitHub Actions without embedding public or private provider configuration in the repository.
+- [x] Replace high-entropy placeholder strings in committed tests with clearly non-secret fixtures so secret scanning passes without weakening scanning coverage.

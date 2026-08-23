@@ -1,4 +1,4 @@
-from conservation import conservation_abstention, validate_conservation_manifest
+from conservation import conservation_abstention, load_shadow_conservation_lookup, shadow_conservation_observation, validate_conservation_manifest
 
 
 def valid_manifest() -> dict:
@@ -35,3 +35,13 @@ def test_conservation_abstention_is_explicit_for_unreleased_missing_and_mismatch
     artifact = validate_conservation_manifest(valid_manifest())
     assert conservation_abstention(genome_build="GRCh37", chromosome="17", position=43044295, artifact=artifact)["state"] == "build_mismatch"
     assert conservation_abstention(genome_build="GRCh38", chromosome="17", position=43044295, artifact=artifact)["state"] == "available_for_lookup"
+
+
+def test_active_baseline_keeps_shadow_lookup_disabled(monkeypatch):
+    monkeypatch.delenv("CONSERVATION_SHADOW_ENABLED", raising=False)
+    monkeypatch.delenv("CONSERVATION_ARTIFACT_DIRECTORY", raising=False)
+    load_shadow_conservation_lookup.cache_clear()
+    observation = shadow_conservation_observation(genome_build="GRCh38", chromosome="17", position=43044295)
+    assert observation["state"] == "disabled"
+    assert observation["score"] is None
+    assert observation["probabilityInput"] == "none"
