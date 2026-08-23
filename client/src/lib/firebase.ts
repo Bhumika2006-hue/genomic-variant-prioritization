@@ -18,7 +18,7 @@ function configured(value: string | undefined): string {
   return value;
 }
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: configured(requiredConfig.apiKey),
   authDomain: configured(requiredConfig.authDomain),
   projectId: configured(requiredConfig.projectId),
@@ -30,4 +30,3 @@ const firebaseConfig = {
 
 export const firebaseApp: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const firebaseAuth: Auth = getAuth(firebaseApp);
-

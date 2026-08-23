@@ -58,3 +58,4 @@
 - [ ] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
 - [x] Add the `jsonschema` dependency required by the committed inference contract tests so the Hugging Face synchronization gate can execute remotely.
 - [ ] Repair the GitHub Actions web quality setup so pnpm is defined in one authoritative location and hosted TypeScript/Vitest checks can run.
+- [ ] Make Firebase client configuration tests deterministic in GitHub Actions without embedding public or private provider configuration in the repository.
