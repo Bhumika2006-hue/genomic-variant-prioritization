@@ -20,6 +20,8 @@ from huggingface_hub import hf_hub_download
 from pydantic import BaseModel, ConfigDict, Field
 from torch import nn
 
+from conservation import conservation_abstention
+
 app = FastAPI(title="Locus Secure Variant Workspace", version="1.2.0", docs_url=None, redoc_url=None)
 app.add_middleware(
     CORSMiddleware,
@@ -48,6 +50,8 @@ class Variant(BaseModel):
     reference_amino_acid: str = Field(alias="referenceAminoAcid", min_length=1, max_length=1)
     alternate_amino_acid: str = Field(alias="alternateAminoAcid", min_length=1, max_length=1)
     genome_build: Literal["GRCh37", "GRCh38"] | None = Field(default=None, alias="genomeBuild")
+    chromosome: str | None = Field(default=None, pattern=r"^(?:[1-9]|1[0-9]|2[0-2]|X|Y|MT)$")
+    position: int | None = Field(default=None, ge=1, le=3_000_000_000)
 
 
 class AnalysisPayload(BaseModel):
@@ -268,6 +272,7 @@ def score_variant(variant: Variant, model: SequenceOnlyBaseline, temperature: fl
     with torch.inference_mode():
         logit = float(model(features).item())
     probability = float(torch.sigmoid(torch.tensor(logit / temperature)).item())
+    conservation = conservation_abstention(genome_build=variant.genome_build, chromosome=variant.chromosome, position=variant.position, artifact=None)
     return {
         "variantKey": f"{variant.gene}:{variant.transcript}:p.{variant.reference_amino_acid.upper()}{variant.protein_position}{variant.alternate_amino_acid.upper()}",
         "gene": variant.gene,
@@ -276,6 +281,7 @@ def score_variant(variant: Variant, model: SequenceOnlyBaseline, temperature: fl
         "ddg": {"estimate": None, "interval": None},
         "modeOfAction": [],
         "modalities": {"structure": "missing", "conservation": "missing", "phenotype": "missing", "inferencePath": "sequence_only"},
+        "conservationAbstention": conservation,
         "missingModalities": ["structure", "conservation", "phenotype"],
         "evidence": [
             {"label": "Released model coverage", "value": "Amino-acid substitution and capped protein position only", "direction": "limits"},

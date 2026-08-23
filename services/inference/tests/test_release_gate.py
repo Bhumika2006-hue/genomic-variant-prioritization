@@ -1,5 +1,6 @@
 import os
 import asyncio
+from pathlib import Path
 from fastapi.testclient import TestClient
 
 
@@ -12,6 +13,11 @@ def test_health_refuses_to_report_ready_without_a_pinned_release(monkeypatch):
     response = TestClient(app.app).get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "not_ready"
+
+
+def test_hugging_face_image_includes_conservation_contract_module():
+    dockerfile = Path(__file__).resolve().parents[1] / "Dockerfile"
+    assert "COPY conservation.py ." in dockerfile.read_text(encoding="utf-8")
 
 
 def test_internal_inference_requires_a_signed_request(monkeypatch):
