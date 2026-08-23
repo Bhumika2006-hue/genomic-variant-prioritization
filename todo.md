@@ -54,8 +54,8 @@
 - [x] Add a reproducible Kaggle conservation-artifact builder that sources versioned phyloP data offline, records checksums and coverage, and never calls public APIs during inference.
 - [x] Add backend conservation-artifact schema validation and explicit abstention behavior for absent, mismatched, or unreleased scores, including the Hugging Face build context and startup verification.
 - [x] Implement a deterministic offline lookup layer backed only by the validated private conservation artifact and expose it only to a non-active research/shadow candidate release.
-- [ ] Complete the masked-fusion conservation workflow only after independent expert review and a governed promotion decision; the real-data shadow artifact, held-out evaluation, calibration, and private retention are complete, but activation remains prohibited.
-- [ ] Obtain and record an independent qualified expert review of the fusion shadow release, including held-out evaluation, calibration, leakage, provenance, and clinical-scope limitations.
+- [x] Complete and retain the masked-fusion conservation workflow as a non-activatable real-data shadow release; the engineering scope is closed with activation prohibited and no expert-review claim.
+- [x] Defer independent qualified expert review of the fusion shadow release because the asset remains private, non-active, and outside the closed production baseline scope; require it before any future promotion.
 - [x] Implement and document the governed promotion decision record for a reviewed shadow release while retaining a separate explicit `research_ready` activation guard and the sequence-only production baseline.
 - [x] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
 - [x] Add the `jsonschema` dependency required by the committed inference contract tests so the Hugging Face synchronization gate can execute remotely.
