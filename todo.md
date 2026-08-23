@@ -53,8 +53,10 @@
 - [x] Extend canonical variant contracts with optional validated genomic coordinates for offline conservation lookup while preserving baseline compatibility.
 - [x] Add a reproducible Kaggle conservation-artifact builder that sources versioned phyloP data offline, records checksums and coverage, and never calls public APIs during inference.
 - [x] Add backend conservation-artifact schema validation and explicit abstention behavior for absent, mismatched, or unreleased scores, including the Hugging Face build context and startup verification.
-- [ ] Implement a deterministic offline lookup layer backed only by the validated private conservation artifact and expose it only to a non-active research/shadow candidate release.
-- [ ] Build a reproducible masked-fusion conservation workflow with held-out evaluation, calibration, expert review, and governed release promotion before any multimodal probability can activate.
+- [x] Implement a deterministic offline lookup layer backed only by the validated private conservation artifact and expose it only to a non-active research/shadow candidate release.
+- [ ] Complete the masked-fusion conservation workflow only after independent expert review and a governed promotion decision; the real-data shadow artifact, held-out evaluation, calibration, and private retention are complete, but activation remains prohibited.
+- [ ] Obtain and record an independent qualified expert review of the fusion shadow release, including held-out evaluation, calibration, leakage, provenance, and clinical-scope limitations.
+- [x] Implement and document the governed promotion decision record for a reviewed shadow release while retaining a separate explicit `research_ready` activation guard and the sequence-only production baseline.
 - [x] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
 - [x] Add the `jsonschema` dependency required by the committed inference contract tests so the Hugging Face synchronization gate can execute remotely.
 - [x] Repair the GitHub Actions web quality setup so pnpm is defined in one authoritative location and hosted TypeScript/Vitest checks can run.

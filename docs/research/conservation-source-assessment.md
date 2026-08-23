@@ -24,6 +24,10 @@ The v4 private Kaggle run completed on 2026-08-23. Its retained artifact is `cli
 
 UCSC states that Genome Browser data files and database tables are freely available for public and commercial use, while asking users to cite its publications and respect any assembly-specific source restrictions.[3] The UCSC phyloP100way directory describes the GRCh38 score source as PHAST phyloP results for a 99-vertebrate alignment to human and identifies the current BigWig filename.[4] ClinVar requests attribution when its data are redistributed and explicitly states that its information is not intended for direct diagnostic use without genetics-professional review.[5] These provenance and safety requirements must be retained in any private Hugging Face dataset card; the artifact remains research-only and cannot change the deployed sequence-only release.
 
+## Masked fusion shadow research run
+
+The validated artifact subsequently supported the completed private Kaggle masked sequence-plus-phyloP fusion run `anamitrasarkar007/locus-grch38-phylop-masked-fusion-shadow-v1`. Its source, checkpoints, held-out metrics, calibration, leakage report, and non-activation promotion gate were retained in Kaggle Outputs and then verified in dedicated private Hugging Face repositories. The result is `shadow` only and remains prohibited from clinical use or protected activation pending independent expert review. The detailed run record is retained in [the fusion shadow run report](./conservation-fusion-run-report.md).
+
 ## References
 
 [1] [Ensembl, “Conservation scores and constrained elements”](https://www.ensembl.org/info/genome/compara/conservation_and_constrained.html)
