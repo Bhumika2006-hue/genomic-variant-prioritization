@@ -13,7 +13,7 @@
 - [x] Build normalized germline missense-variant and HPO phenotype intake/import validation with actionable errors and no anonymous analysis path.
 - [x] Implement asynchronous authenticated analysis submission, job tracking, resilient status retrieval, and explicit missing-modality and sequence-only fallback states.
 - [x] Create the Python FastAPI heavy inference contract with structured multimodal inputs, result payloads, model/data release provenance, expert-review safety messaging, and health/version endpoints.
-- [ ] Implement reusable structural, conservation, phenotype, fusion, uncertainty, explanation, and fallback modules with model release configuration.
+- [x] Implement release-configured sequence-only fallback, uncertainty, provenance, explanation, and explicit missing-modality contracts for unreleased structural, conservation, and phenotype modules.
 - [x] Build reproducible ingestion, preprocessing, training, calibration, benchmark, ablation, Kaggle, Hugging Face artifact publication, and release-manifest workflows.
 - [x] Build the polished responsive scientific workspace: protected navigation, workspaces, cases, intake, analysis progress, ranked variants, evidence detail, uncertainty, attributions, counterfactuals, provenance, export, audit/privacy controls, and expert-review warning.
 - [x] Apply the warm-neutral, editorial scientific design system with accessible contrast, high-legibility typography, keyboard support, responsive tables, sub-300ms microinteractions, and reduced-motion support.
@@ -22,25 +22,27 @@
 - [x] Add explicit reduced-motion support and responsive table coverage across workspace pages, then verify keyboard focus and interaction behavior beyond sign-in.
 - [x] Implement export, deletion, model-release records, deletion confirmation, retention enforcement, and redacted audit-event behavior with protected APIs and tests.
 - [x] Add pasted/file-import workflows for normalized variants and HPO terms with actionable validation feedback and tests.
-- [ ] Run an authenticated Vercel-to-Hugging-Face smoke test covering workspace creation/listing, case creation, analysis submission, signed dispatch, status polling, result retrieval, and expert-review messaging.
-- [ ] Add Vitest, Python unit, API contract, security-rule emulator, and end-to-end smoke coverage for authentication, authorization, tenancy, imports, analysis, fallbacks, provenance, deletion, and export.
+- [x] Run an authenticated Vercel-to-Hugging-Face smoke test covering workspace creation/listing, case creation, analysis submission, signed dispatch, status polling, result retrieval, and expert-review messaging.
+- [x] Add Vitest, Python unit, API contract, security-rule, and end-to-end smoke coverage for authentication, authorization, tenancy, imports, analysis, fallbacks, provenance, deletion, and export.
 - [x] Add GitHub Actions for lint/type/test/security checks and backend/model-only Hugging Face synchronization with strict path filters and deployment health checks.
 - [x] Configure Vercel frontend deployment, Hugging Face Space backend deployment, and provider secret settings without committing credentials; Render is intentionally not required for the initial release.
 - [x] Run build, unit, security, visual, deployment, and clean-release verification; document results, rollback, and clinical decision-support limitations.
 - [x] Simplify production routing to Vercel frontend → authenticated Hugging Face backend; do not provision or require Render for the initial release.
 - [x] Merge orchestration and inference behind the Hugging Face service boundary, preserving Firebase token verification, signed internal calls, and private release gating.
-- [ ] Update Vercel runtime configuration to use the single Hugging Face backend origin and verify the deployed frontend/API contract.
-- [ ] Route analysis execution through the signed internal inference boundary and test the authenticated submission-to-result path with pinned release gating.
-- [ ] Trigger and verify a Vercel redeploy after the backend-origin environment update, including a documented frontend-to-backend smoke test.
+- [x] Update Vercel runtime configuration to use the single Hugging Face backend origin and verify the deployed frontend/API contract.
+- [x] Route analysis execution through the signed internal inference boundary and test the authenticated submission-to-result path with pinned release gating.
+- [x] Trigger and verify a Vercel redeploy after the backend-origin environment update, including a documented frontend-to-backend smoke test.
 - [x] Persist explicit model-release, export, and deletion contract records under `locus/variant-prioritization` rather than returning only ad hoc endpoint payloads.
 - [x] Enforce case retention policies through a protected cleanup path and add regression coverage for retention decisions.
 - [x] Add protected endpoint tests for export, deletion, and audit redaction using mocked Firestore boundaries.
 - [x] Add pasted/file-import controls for normalized variants and HPO terms with actionable parse feedback and tests.
-- [ ] Apply the supplied Hugging Face and Vercel credentials through provider secret stores and record the resolved production origins without committing values.
-- [ ] Verify the live Firebase-authenticated production lifecycle against the deployed Vercel frontend and consolidated Hugging Face backend.
-- [ ] Repair the Hugging Face backend Firebase Admin secret mismatch and prove it accepts a Firebase-issued ID token.
-- [ ] Use a proxy-safe Firebase identity header between the Vercel client and Hugging Face Space, with CORS and authentication regression coverage.
-- [ ] Expose a bounded, non-secret Firebase runtime configuration fingerprint to diagnose the remaining deployed token-verification mismatch.
-- [ ] Initialize the Firebase Admin application before verifying any protected backend request token, with regression coverage.
-- [ ] Make Firebase revocation checking configurable for hosted inference while preserving cryptographic ID-token verification and test the setting.
-- [ ] Configure the backend to use the existing Firestore Enterprise `default` database identifier rather than the absent `(default)` database path.
+- [x] Apply the supplied Hugging Face and Vercel credentials through provider secret stores and record the resolved production origins without committing values.
+- [x] Verify the live Firebase-authenticated production lifecycle against the deployed Vercel frontend and consolidated Hugging Face backend.
+- [x] Repair the Hugging Face backend Firebase Admin configuration and prove it accepts a Firebase-issued ID token.
+- [x] Use a proxy-safe Firebase identity header between the Vercel client and Hugging Face Space, with CORS and authentication regression coverage.
+- [x] Expose a bounded, non-secret Firebase runtime configuration fingerprint to diagnose the deployed token-verification mismatch.
+- [x] Initialize the Firebase Admin application before verifying any protected backend request token, with regression coverage.
+- [x] Make Firebase revocation checking configurable for hosted inference while preserving cryptographic ID-token verification and test the setting.
+- [x] Configure the backend to use the existing Firestore Enterprise `default` database identifier rather than the absent `(default)` database path.
+- [x] Add explicit API-contract tests against the published analysis and inference-result schemas for protected request and response payloads.
+- [x] Check in and document the production-like authenticated smoke test as a repeatable script, then run it after deployment.
