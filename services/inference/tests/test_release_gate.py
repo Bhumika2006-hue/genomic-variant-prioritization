@@ -43,6 +43,15 @@ def test_firebase_revocation_check_can_be_enabled(monkeypatch):
     assert app.firebase_check_revoked() is True
 
 
+def test_firestore_enterprise_database_id_defaults_to_existing_default(monkeypatch):
+    import app
+
+    monkeypatch.delenv("FIRESTORE_DATABASE_ID", raising=False)
+    assert app.firestore_database_id() == "default"
+    monkeypatch.setenv("FIRESTORE_DATABASE_ID", "other-tenant-db")
+    assert app.firestore_database_id() == "other-tenant-db"
+
+
 def test_firebase_runtime_fingerprint_never_returns_raw_credentials(monkeypatch):
     import app
 

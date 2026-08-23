@@ -36,6 +36,7 @@ def main() -> None:
         "DATASET_RELEASE_ID": dataset_release,
         "NORMALIZATION_VERSION": "1.0",
         "FIREBASE_PROJECT_ID": firebase_project_id,
+        "FIRESTORE_DATABASE_ID": os.getenv("FIRESTORE_DATABASE_ID", "default"),
         "CORS_ORIGINS": cors_origins,
     }.items():
         api.add_space_variable(repo_id=space_repo, key=key, value=value)

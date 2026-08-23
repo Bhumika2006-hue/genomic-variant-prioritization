@@ -24,6 +24,7 @@ jobs:
           DATASET_RELEASE_ID: ${{ secrets.LOCUS_DATASET_RELEASE_ID }}
           ORCHESTRATOR_TO_INFERENCE_SECRET: ${{ secrets.LOCUS_ORCHESTRATOR_TO_INFERENCE_SECRET }}
           FIREBASE_PROJECT_ID: ${{ secrets.LOCUS_FIREBASE_PROJECT_ID }}
+          FIRESTORE_DATABASE_ID: default
           FIREBASE_ADMIN_CREDENTIALS_JSON: ${{ secrets.LOCUS_FIREBASE_ADMIN_CREDENTIALS_JSON }}
           CORS_ORIGINS: ${{ secrets.LOCUS_CORS_ORIGINS }}
         run: python scripts/configure_huggingface_space.py

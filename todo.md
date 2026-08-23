@@ -43,3 +43,4 @@
 - [ ] Expose a bounded, non-secret Firebase runtime configuration fingerprint to diagnose the remaining deployed token-verification mismatch.
 - [ ] Initialize the Firebase Admin application before verifying any protected backend request token, with regression coverage.
 - [ ] Make Firebase revocation checking configurable for hosted inference while preserving cryptographic ID-token verification and test the setting.
+- [ ] Configure the backend to use the existing Firestore Enterprise `default` database identifier rather than the absent `(default)` database path.

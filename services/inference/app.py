@@ -81,12 +81,16 @@ def firebase_client():
     if not project_id:
         raise RuntimeError("FIREBASE_PROJECT_ID is required for the authenticated backend.")
     if _apps:
-        return firestore.client()
+        return firestore.client(database_id=firestore_database_id())
     raw_credentials = os.getenv("FIREBASE_ADMIN_CREDENTIALS_JSON")
     if not raw_credentials:
         raise RuntimeError("FIREBASE_ADMIN_CREDENTIALS_JSON is required for the authenticated backend.")
     initialize_app(credentials.Certificate(json.loads(raw_credentials)), {"projectId": project_id})
-    return firestore.client()
+    return firestore.client(database_id=firestore_database_id())
+
+
+def firestore_database_id() -> str:
+    return os.getenv("FIRESTORE_DATABASE_ID", "default").strip() or "default"
 
 
 def firebase_runtime_fingerprint() -> dict:
@@ -99,6 +103,7 @@ def firebase_runtime_fingerprint() -> dict:
     client_email = str(parsed_credentials.get("client_email", ""))
     return {
         "configuredProjectId": configured_project_id,
+        "firestoreDatabaseId": firestore_database_id(),
         "credentialProjectId": parsed_credentials.get("project_id"),
         "credentialFingerprint": hashlib.sha256(raw_credentials.encode()).hexdigest()[:16] if raw_credentials else None,
         "credentialEmailFingerprint": hashlib.sha256(client_email.encode()).hexdigest()[:12] if client_email else None,
