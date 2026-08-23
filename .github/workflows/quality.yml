@@ -39,8 +39,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r ${{ matrix.directory }}/requirements.txt
+      - run: pip install pytest
       - run: PYTHONPATH=${{ matrix.directory }} pytest -q ${{ matrix.directory }}/tests
         if: matrix.directory != 'ml'
       - run: PYTHONPATH=ml/src pytest -q ml/tests
         if: matrix.directory == 'ml'
-

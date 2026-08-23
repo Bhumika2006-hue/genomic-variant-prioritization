@@ -55,3 +55,4 @@
 - [ ] Add backend conservation-artifact schema validation and explicit abstention behavior for absent, mismatched, or unreleased scores, including the Hugging Face build context and startup verification.
 - [ ] Implement a deterministic offline lookup layer backed only by the validated private conservation artifact and expose it only to a non-active research/shadow candidate release.
 - [ ] Build a reproducible masked-fusion conservation workflow with held-out evaluation, calibration, expert review, and governed release promotion before any multimodal probability can activate.
+- [ ] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
