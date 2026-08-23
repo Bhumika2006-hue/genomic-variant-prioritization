@@ -56,3 +56,4 @@
 - [ ] Implement a deterministic offline lookup layer backed only by the validated private conservation artifact and expose it only to a non-active research/shadow candidate release.
 - [ ] Build a reproducible masked-fusion conservation workflow with held-out evaluation, calibration, expert review, and governed release promotion before any multimodal probability can activate.
 - [ ] Repair the GitHub Actions quality workflow so each Python service installs its test runner and regression checks execute successfully.
+- [ ] Add the `jsonschema` dependency required by the committed inference contract tests so the Hugging Face synchronization gate can execute remotely.
