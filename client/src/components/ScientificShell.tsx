@@ -58,6 +58,7 @@ export function ScientificShell({ children }: { children: ReactNode }) {
             </button>
             {menuOpen && <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#dfd9cf] bg-[#fffefa] p-1.5 shadow-[0_18px_50px_rgba(39,48,44,.12)]">
               <button onClick={() => navigate("/workspace")} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#49534c] hover:bg-[#f4f1eb]"><Settings2 size={15} /> Workspace settings</button>
+              <button onClick={() => navigate("/organization-contact")} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#49534c] hover:bg-[#f4f1eb]"><UsersRound size={15} /> Organization contact</button>
               <button onClick={() => void logout()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#9d3e35] hover:bg-[#f8ece8]"><LogOut size={15} /> Sign out</button>
             </div>}
           </div>

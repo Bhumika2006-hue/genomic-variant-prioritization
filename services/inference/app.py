@@ -4,8 +4,10 @@ import hashlib
 import hmac
 import json
 import os
+import re
+import secrets
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from functools import lru_cache
@@ -34,6 +36,10 @@ app.add_middleware(
 NAMESPACE = "variant-prioritization"
 ROOT = "locus"
 RELEASE_STATES = {"draft", "shadow", "research_ready", "retired", "revoked"}
+WORKSPACE_ROLES = {"owner", "admin", "analyst", "reviewer"}
+CONTACT_RATE_LIMIT_WINDOW_SECONDS = 300
+CONTACT_RATE_LIMIT_MAX_REQUESTS = 3
+_contact_request_windows: dict[str, list[float]] = {}
 
 
 class Principal(BaseModel):
@@ -72,6 +78,32 @@ class CreateCase(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     description: str | None = Field(default=None, max_length=2000)
     retention_days: int = Field(alias="retentionDays", ge=1, le=3650)
+
+
+class CreateReviewerInvitation(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    email: str = Field(min_length=5, max_length=254)
+    expires_in_days: int = Field(default=14, alias="expiresInDays", ge=1, le=30)
+    role: Literal["reviewer"] = "reviewer"
+
+
+class RedeemReviewerInvitation(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    code: str = Field(min_length=24, max_length=256)
+
+
+class OrganizationContactRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    organization: str = Field(min_length=2, max_length=160)
+    name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=254)
+    message: str = Field(min_length=20, max_length=2000)
+    consent: Literal[True]
+
+
+class ContactRequestStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["reviewed", "archived"]
 
 
 class InternalRequest(BaseModel):
@@ -148,6 +180,18 @@ def member_ref(workspace_id: str, uid: str):
     return workspace_ref(workspace_id).collection("members").document(uid)
 
 
+def reviewer_invitations_ref(workspace_id: str):
+    return workspace_ref(workspace_id).collection("reviewerInvitations")
+
+
+def organization_contact_requests_ref():
+    return firebase_client().collection(ROOT).document(NAMESPACE).collection("organizationContactRequests")
+
+
+def organization_contact_events_ref():
+    return firebase_client().collection(ROOT).document(NAMESPACE).collection("organizationContactRequestEvents")
+
+
 def require_role(workspace_id: str, user: Principal, roles: set[str]) -> dict:
     member = member_ref(workspace_id, user.uid).get()
     if not member.exists or (member.to_dict() or {}).get("role") not in roles:
@@ -157,6 +201,43 @@ def require_role(workspace_id: str, user: Principal, roles: set[str]) -> dict:
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def normalized_email(value: str) -> str:
+    email = value.strip().casefold()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="A valid email address is required.")
+    return email
+
+
+def invitation_code_hash(code: str) -> str:
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+def contact_request_reviewer_uids() -> set[str]:
+    return {uid.strip() for uid in os.getenv("CONTACT_REQUEST_REVIEWER_UIDS", "").split(",") if uid.strip()}
+
+
+def require_contact_request_reviewer(user: Principal) -> None:
+    allowed = contact_request_reviewer_uids()
+    if not allowed or user.uid not in allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your account is not permitted to review organization contact requests.")
+
+
+def enforce_contact_rate_limit(request: Request) -> None:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_key = forwarded or (request.client.host if request.client else "unknown")
+    key = hashlib.sha256(client_key.encode("utf-8")).hexdigest()
+    current = time.time()
+    retained = [created for created in _contact_request_windows.get(key, []) if current - created < CONTACT_RATE_LIMIT_WINDOW_SECONDS]
+    if len(retained) >= CONTACT_RATE_LIMIT_MAX_REQUESTS:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Please wait before submitting another organization request.")
+    retained.append(current)
+    _contact_request_windows[key] = retained
+
+
+def write_contact_request_audit(request_id: str, user: Principal, action: str) -> None:
+    organization_contact_events_ref().document().set({"action": action, "actorUid": user.uid, "requestId": request_id, "createdAt": now(), "immutable": True})
 
 
 def redact_metadata(metadata: dict | None) -> dict:
@@ -352,6 +433,93 @@ def list_workspaces(user: Principal = Depends(principal)) -> dict:
         if membership.exists:
             output.append({"id": snapshot.id, **(snapshot.to_dict() or {}), "role": (membership.to_dict() or {}).get("role")})
     return {"workspaces": output}
+
+
+@app.get("/v1/workspaces/{workspace_id}/reviewer-invitations")
+def list_reviewer_invitations(workspace_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin"})
+    invitations = []
+    for snapshot in reviewer_invitations_ref(workspace_id).order_by("createdAt", direction=firestore.Query.DESCENDING).limit(100).stream():
+        document = snapshot.to_dict() or {}
+        invitations.append({"id": snapshot.id, "email": document.get("email"), "role": "reviewer", "status": document.get("status"), "createdAt": document.get("createdAt"), "expiresAt": document.get("expiresAt"), "acceptedAt": document.get("acceptedAt"), "revokedAt": document.get("revokedAt")})
+    return {"invitations": invitations}
+
+
+@app.post("/v1/workspaces/{workspace_id}/reviewer-invitations", status_code=status.HTTP_201_CREATED)
+def create_reviewer_invitation(workspace_id: str, request: CreateReviewerInvitation, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin"})
+    email = normalized_email(request.email)
+    timestamp = now()
+    invitation_code = secrets.token_urlsafe(24)
+    reference = reviewer_invitations_ref(workspace_id).document()
+    expires_at = timestamp + timedelta(days=request.expires_in_days)
+    reference.set({"email": email, "role": "reviewer", "status": "pending", "codeHash": invitation_code_hash(invitation_code), "createdByUid": user.uid, "createdAt": timestamp, "expiresAt": expires_at, "clinicalReleaseAuthority": False})
+    write_audit(workspace_id, user, "reviewer_invitation.created", "reviewer_invitation", reference.id)
+    return {"invitationId": reference.id, "email": email, "role": "reviewer", "status": "pending", "expiresAt": expires_at.isoformat(), "acceptanceCode": invitation_code, "safety": "The acceptance code is shown once. Reviewer membership never grants model-release approval or clinical authority."}
+
+
+@app.post("/v1/workspaces/{workspace_id}/reviewer-invitations/{invitation_id}/redeem")
+def redeem_reviewer_invitation(workspace_id: str, invitation_id: str, request: RedeemReviewerInvitation, user: Principal = Depends(principal)) -> dict:
+    reference = reviewer_invitations_ref(workspace_id).document(invitation_id)
+    snapshot = reference.get()
+    if not snapshot.exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The reviewer invitation was not found.")
+    invitation = snapshot.to_dict() or {}
+    if invitation.get("status") != "pending" or not isinstance(invitation.get("expiresAt"), datetime) or invitation["expiresAt"] <= now():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The reviewer invitation is not available for acceptance.")
+    if normalized_email(user.email or "") != invitation.get("email") or not hmac.compare_digest(invitation_code_hash(request.code), str(invitation.get("codeHash", ""))):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This reviewer invitation cannot be accepted by the current account.")
+    existing_member = member_ref(workspace_id, user.uid).get()
+    if existing_member.exists:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This account already has workspace access and cannot redeem a reviewer invitation.")
+    timestamp = now()
+    member_ref(workspace_id, user.uid).set({"uid": user.uid, "role": "reviewer", "email": invitation["email"], "createdAt": timestamp, "invitationId": invitation_id, "clinicalReleaseAuthority": False})
+    reference.update({"status": "accepted", "acceptedAt": timestamp, "acceptedByUid": user.uid, "codeHash": None})
+    write_audit(workspace_id, user, "reviewer_invitation.accepted", "reviewer_invitation", invitation_id)
+    return {"workspaceId": workspace_id, "role": "reviewer", "accepted": True, "safety": "Reviewer access is read-only for protected results and does not grant clinical-release approval."}
+
+
+@app.post("/v1/workspaces/{workspace_id}/reviewer-invitations/{invitation_id}/revoke")
+def revoke_reviewer_invitation(workspace_id: str, invitation_id: str, user: Principal = Depends(principal)) -> dict:
+    require_role(workspace_id, user, {"owner", "admin"})
+    reference = reviewer_invitations_ref(workspace_id).document(invitation_id)
+    snapshot = reference.get()
+    if not snapshot.exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The reviewer invitation was not found.")
+    invitation = snapshot.to_dict() or {}
+    if invitation.get("status") != "pending":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only pending reviewer invitations can be revoked.")
+    reference.update({"status": "revoked", "revokedAt": now(), "revokedByUid": user.uid, "codeHash": None})
+    write_audit(workspace_id, user, "reviewer_invitation.revoked", "reviewer_invitation", invitation_id)
+    return {"invitationId": invitation_id, "revoked": True}
+
+
+@app.post("/v1/contact-requests", status_code=status.HTTP_201_CREATED)
+def create_organization_contact_request(payload: OrganizationContactRequest, request: Request, user: Principal = Depends(principal)) -> dict:
+    enforce_contact_rate_limit(request)
+    reference = organization_contact_requests_ref().document()
+    timestamp = now()
+    reference.set({"organization": payload.organization.strip(), "name": payload.name.strip(), "email": normalized_email(payload.email), "message": payload.message.strip(), "consent": True, "status": "received", "createdByUid": user.uid, "createdAt": timestamp, "updatedAt": timestamp})
+    write_contact_request_audit(reference.id, user, "contact_request.created")
+    return {"requestId": reference.id, "received": True, "message": "Your organization request was received. Do not include patient information in this form."}
+
+
+@app.get("/v1/contact-requests")
+def list_organization_contact_requests(user: Principal = Depends(principal)) -> dict:
+    require_contact_request_reviewer(user)
+    requests = [{"id": snapshot.id, **(snapshot.to_dict() or {})} for snapshot in organization_contact_requests_ref().order_by("createdAt", direction=firestore.Query.DESCENDING).limit(100).stream()]
+    return {"requests": requests}
+
+
+@app.post("/v1/contact-requests/{request_id}/status")
+def update_organization_contact_request(request_id: str, payload: ContactRequestStatusUpdate, user: Principal = Depends(principal)) -> dict:
+    require_contact_request_reviewer(user)
+    reference = organization_contact_requests_ref().document(request_id)
+    if not reference.get().exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The organization request was not found.")
+    reference.update({"status": payload.status, "updatedAt": now(), "reviewedByUid": user.uid})
+    write_contact_request_audit(request_id, user, f"contact_request.{payload.status}")
+    return {"requestId": request_id, "status": payload.status}
 
 
 @app.post("/v1/workspaces/{workspace_id}/cases", status_code=status.HTTP_201_CREATED)

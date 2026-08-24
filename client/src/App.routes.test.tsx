@@ -27,4 +27,19 @@ describe("public and protected application routes", () => {
     expect(markup).toContain("Continue to your evidence workspace");
     expect(markup).not.toContain("Variant evidence, structured for review.");
   });
+
+  it("renders the public organization and illustrative-workflow routes without protected workspace content", () => {
+    const contact = renderRoute("/contact");
+    const stories = renderRoute("/stories");
+    expect(contact).toContain("Organization contact");
+    expect(contact).toContain("Authenticated intake");
+    expect(stories).toContain("Illustrative review workflows");
+    expect(stories).toContain("not a customer case");
+  });
+
+  it("keeps the organization contact form behind the authenticated workspace boundary", () => {
+    const markup = renderRoute("/organization-contact");
+    expect(markup).toContain("Secure access");
+    expect(markup).not.toContain("Organization details");
+  });
 });

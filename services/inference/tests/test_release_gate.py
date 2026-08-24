@@ -278,6 +278,56 @@ def test_audit_metadata_is_allowlisted_and_redacted():
     assert output == {"variantCount": 2, "hpoTermCount": 4}
 
 
+def test_reviewer_invitation_is_hashed_reviewer_only_and_never_grants_release_authority(monkeypatch):
+    import app
+
+    workspace = _Workspace({"reviewerInvitations": _Collection()})
+    monkeypatch.setattr(app, "workspace_ref", lambda workspace_id: workspace)
+    monkeypatch.setattr(app, "member_ref", lambda workspace_id, uid: _Document(uid, _Snapshot({"role": "owner"}, uid)))
+    audit_actions = []
+    monkeypatch.setattr(app, "write_audit", lambda workspace_id, user, action, resource_type, resource_id, metadata=None: audit_actions.append(action))
+    result = app.create_reviewer_invitation("workspace-1", app.CreateReviewerInvitation(email="reviewer@example.invalid", expiresInDays=7), app.Principal(uid="owner-1"))
+    stored = workspace.collections["reviewerInvitations"].created[0].writes[0][1]
+    assert result["role"] == "reviewer"
+    assert result["acceptanceCode"] not in str(stored)
+    assert stored["codeHash"] == app.invitation_code_hash(result["acceptanceCode"])
+    assert stored["clinicalReleaseAuthority"] is False
+    assert audit_actions == ["reviewer_invitation.created"]
+
+
+def test_reviewer_invitation_and_contact_contracts_reject_privilege_or_missing_consent():
+    import app
+    from pydantic import ValidationError
+
+    try:
+        app.CreateReviewerInvitation(email="reviewer@example.invalid", role="admin")
+        assert False, "reviewer invitations must not support privileged roles"
+    except ValidationError:
+        pass
+    try:
+        app.OrganizationContactRequest(organization="Northstar", name="Research lead", email="lead@example.invalid", message="We would like to discuss a controlled research workspace for our team.", consent=False)
+        assert False, "organization contact requests require explicit consent"
+    except ValidationError:
+        pass
+
+
+def test_authenticated_contact_request_records_creator_and_governed_audit_action(monkeypatch):
+    from starlette.requests import Request
+    import app
+
+    contact_requests = _Collection()
+    monkeypatch.setattr(app, "organization_contact_requests_ref", lambda: contact_requests)
+    audit_actions = []
+    monkeypatch.setattr(app, "write_contact_request_audit", lambda request_id, user, action: audit_actions.append((request_id, user.uid, action)))
+    payload = app.OrganizationContactRequest(organization="Northstar Research", name="Research Lead", email="lead@example.invalid", message="We would like to discuss a controlled evidence-review workspace for our research team.", consent=True)
+    request = Request({"type": "http", "method": "POST", "path": "/v1/contact-requests", "headers": [], "client": ("127.0.0.1", 5000)})
+    result = app.create_organization_contact_request(payload, request, app.Principal(uid="contact-user"))
+    stored = contact_requests.created[0].writes[0][1]
+    assert result["received"] is True
+    assert stored["createdByUid"] == "contact-user"
+    assert audit_actions == [(result["requestId"], "contact-user", "contact_request.created")]
+
+
 def test_retention_policy_deletes_only_expired_cases():
     from datetime import datetime, timedelta, timezone
     import app
@@ -301,6 +351,7 @@ def test_governance_routes_require_firebase_identity():
         ("delete", "/v1/workspaces/ws/cases/case"),
         ("get", "/v1/workspaces/ws/audit-events"),
         ("post", "/v1/workspaces/ws/retention/execute"),
+        ("post", "/v1/contact-requests"),
     ]
     for method, path in paths:
         response = getattr(client, method)(path)

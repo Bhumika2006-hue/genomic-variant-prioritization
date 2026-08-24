@@ -64,3 +64,6 @@
 - [x] Replace high-entropy placeholder strings in committed tests with clearly non-secret fixtures so secret scanning passes without weakening scanning coverage.
 - [x] Create a public SaaS-style Locus landing page with product value, workflow, privacy assurance, research-use boundary, and secure workspace entry—without technical implementation or repository links.
 - [x] Refactor public landing CTAs to use valid accessible link/button composition and add focused route-level regression coverage for public and secure-entry paths.
+- [x] Add tenant-governed reviewer invitations with explicit roles, expiry, revocation, audit records, and no automatic clinical-release approval.
+- [x] Add a protected organization contact/request intake flow with validation, consent language, restricted visibility, immutable audit history, and no anonymous submission path.
+- [x] Add a public illustrative case-studies section and conversion paths using clearly labeled fictional workflows only, with no fabricated customer reviews, ratings, testimonials, or outcomes.

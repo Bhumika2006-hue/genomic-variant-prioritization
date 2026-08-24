@@ -1,0 +1,9 @@
+# Product Enhancement Verification
+
+The new public organization-contact explainer and illustrative workflow route were reviewed locally at a 1280 × 900 desktop viewport. The contact explainer makes clear that an authenticated Locus account is required before submission. The protected in-workspace form presents explicit no-patient-data consent and restricted-handling language. The illustrative workflow page presents only fictional product-flow examples and explicitly disclaims customer stories, testimonials, clinical cases, outcomes, diagnoses, and performance claims.
+
+The reviewer invitation implementation remains a tenant-scoped protected workspace feature. Invitations are reviewer-only, expire in a bounded interval, use one-time acceptance codes that are stored only as hashes, support revocation, write workspace audit events, and explicitly provide no clinical-release authority. Organization-contact creation requires Firebase authentication, records the submitting account ID, and writes a separate immutable contact-request audit event; only explicitly configured contact-request reviewers can list or update requests. The public conversion pages contain no technical implementation, repository, model, provider, or credential references.
+
+At a 390 × 844 mobile viewport, both pages maintain readable serif hierarchy, un-clipped form controls, clear consent text, accessible full-width submit actions, and vertically ordered illustrative scenario cards. No horizontal overflow or mobile-only content loss was observed.
+
+After the authenticated-intake correction, the desktop public `/contact` route was rechecked and contains only an authenticated-intake explainer and secure entry action. The unauthenticated `/organization-contact` route was rechecked and displays the Firebase access gate rather than the submission form.

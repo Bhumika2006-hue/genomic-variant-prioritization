@@ -52,6 +52,8 @@ export type AnalysisResult = {
 
 export type Workspace = { id: string; name: string; role: "owner" | "admin" | "analyst" | "reviewer"; createdAt?: string };
 export type CaseRecord = { id: string; name: string; description?: string | null; status: "draft" | "active" | "archived"; retentionDays?: number; createdAt?: string; updatedAt?: string };
+export type ReviewerInvitation = { id: string; email: string; role: "reviewer"; status: "pending" | "accepted" | "revoked"; createdAt?: string; expiresAt?: string; acceptedAt?: string; revokedAt?: string };
+export type OrganizationContactInput = { organization: string; name: string; email: string; message: string; consent: true };
 
 function apiBaseUrl(): string {
   const baseUrl = import.meta.env.VITE_ORCHESTRATOR_BASE_URL;
@@ -91,5 +93,10 @@ export const orchestrator = {
   exportAnalysis: (workspaceId: string, analysisId: string) => request<Record<string, unknown>>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/analyses/${encodeURIComponent(analysisId)}/export`),
   deleteCase: (workspaceId: string, caseId: string) => request<{ deleted: boolean; caseId: string; deletedAnalysisCount: number }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/cases/${encodeURIComponent(caseId)}`, { method: "DELETE" }),
   listAuditEvents: (workspaceId: string) => request<{ events: Array<Record<string, unknown>> }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/audit-events`),
+  listReviewerInvitations: (workspaceId: string) => request<{ invitations: ReviewerInvitation[] }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/reviewer-invitations`),
+  createReviewerInvitation: (workspaceId: string, input: { email: string; expiresInDays: number }) => request<{ invitationId: string; email: string; role: "reviewer"; status: "pending"; expiresAt: string; acceptanceCode: string; safety: string }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/reviewer-invitations`, { method: "POST", body: JSON.stringify(input) }),
+  revokeReviewerInvitation: (workspaceId: string, invitationId: string) => request<{ invitationId: string; revoked: true }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/reviewer-invitations/${encodeURIComponent(invitationId)}/revoke`, { method: "POST", body: "{}" }),
+  redeemReviewerInvitation: (workspaceId: string, invitationId: string, code: string) => request<{ workspaceId: string; role: "reviewer"; accepted: true; safety: string }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/reviewer-invitations/${encodeURIComponent(invitationId)}/redeem`, { method: "POST", body: JSON.stringify({ code }) }),
   getRelease: () => request<Record<string, unknown>>("/v1/releases"),
+  submitOrganizationContact: (input: OrganizationContactInput) => request<{ requestId: string; received: true; message: string }>("/v1/contact-requests", { method: "POST", body: JSON.stringify(input) }),
 };
