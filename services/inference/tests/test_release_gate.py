@@ -328,6 +328,27 @@ def test_authenticated_contact_request_records_creator_and_governed_audit_action
     assert audit_actions == [(result["requestId"], "contact-user", "contact_request.created")]
 
 
+def test_created_case_returns_its_saved_note_and_retention_for_immediate_client_rendering(monkeypatch):
+    import app
+
+    workspace = _Workspace({"cases": _Collection()})
+    monkeypatch.setattr(app, "workspace_ref", lambda workspace_id: workspace)
+    monkeypatch.setattr(app, "member_ref", lambda workspace_id, uid: _Document(uid, _Snapshot({"role": "owner"}, uid)))
+    monkeypatch.setattr(app, "write_audit", lambda *args, **kwargs: None)
+
+    created = app.create_case(
+        "workspace-1",
+        app.CreateCase(name="Verification case", description="No clinical data.", retentionDays=30),
+        app.Principal(uid="owner-1"),
+    )
+
+    assert created["description"] == "No clinical data."
+    assert created["retentionDays"] == 30
+    stored = workspace.collections["cases"].created[0].writes[0][1]
+    assert stored["description"] == "No clinical data."
+    assert stored["retentionDays"] == 30
+
+
 def test_contact_request_triage_fails_closed_without_a_matching_reviewer(monkeypatch):
     import app
 

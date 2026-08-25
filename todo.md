@@ -78,3 +78,4 @@
 - [ ] Prove in production that the designated contact reviewer can list and update organization requests while non-reviewer access remains blocked, with backend regression coverage.
 - [ ] Push and manually run the availability workflow, then verify its successful check and owner-visible issue lifecycle behavior.
 - [ ] Correct the availability workflow schedule syntax and prove it accepts manual dispatch before release verification.
+- [ ] Return and render the saved optional research note when a new case is created, then reverify the live case flow.

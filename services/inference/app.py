@@ -529,7 +529,7 @@ def create_case(workspace_id: str, request: CreateCase, user: Principal = Depend
     timestamp = now()
     reference.set({"name": request.name, "description": request.description, "retentionDays": request.retention_days, "createdByUid": user.uid, "createdAt": timestamp, "updatedAt": timestamp, "status": "draft"})
     write_audit(workspace_id, user, "case.created", "case", reference.id)
-    return {"id": reference.id, "name": request.name, "status": "draft", "createdAt": timestamp.isoformat(), "updatedAt": timestamp.isoformat()}
+    return {"id": reference.id, "name": request.name, "description": request.description, "status": "draft", "retentionDays": request.retention_days, "createdAt": timestamp.isoformat(), "updatedAt": timestamp.isoformat()}
 
 
 @app.get("/v1/workspaces/{workspace_id}/cases")
