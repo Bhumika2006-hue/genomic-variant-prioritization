@@ -1,5 +1,8 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { publicLandingPrinciples, publicLandingSecureEntryPath, publicLandingSteps } from "./PublicLanding";
+import { Router as WouterRouter } from "wouter";
+import PublicLanding, { publicLandingPrinciples, publicLandingSecureEntryPath, publicLandingSteps } from "./PublicLanding";
 
 describe("public landing content", () => {
   it("keeps the public product narrative focused on research review rather than implementation details", () => {
@@ -16,5 +19,12 @@ describe("public landing content", () => {
 
   it("keeps the public call to action on the explicit Firebase-protected entry route", () => {
     expect(publicLandingSecureEntryPath).toBe("/access");
+  });
+
+  it("routes every visible workspace-entry control to the shared secure-access path", () => {
+    const markup = renderToStaticMarkup(
+      createElement(WouterRouter, { ssrPath: "/" }, createElement(PublicLanding)),
+    );
+    expect(markup.match(/href="\/access"/g)).toHaveLength(3);
   });
 });

@@ -43,14 +43,14 @@ export function ScientificShell({ children }: { children: ReactNode }) {
 
         <div className="mt-auto rounded-xl border border-[#e2ddd3] bg-[#f6f3ed] p-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#345846]"><ShieldCheck size={15} /> Protected workspace</div>
-          <p className="mt-1.5 text-[11px] leading-4 text-[#6d756e]">Identity, workspace access, and audit trails are enforced before analysis.</p>
+          <p className="mt-1.5 text-[11px] leading-4 text-[#6d756e]">Sign-in, workspace access, and review history are checked before any evidence review begins.</p>
         </div>
       </aside>
 
       <div className="lg:pl-[252px]">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#e7e1d7] bg-[#fbfaf7]/95 px-4 backdrop-blur lg:px-8">
           <div className="flex min-w-0 items-center gap-3 lg:hidden"><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#2f5b4a] text-[#f9f5e9]"><Beaker size={16} /></span><span className="font-serif text-lg font-semibold">Locus</span></div>
-          <div className="hidden min-w-0 lg:block"><p className="text-xs font-medium text-[#6d756e]">Northstar Research</p><p className="truncate text-sm font-semibold">Secure multimodal analysis</p></div>
+          <div className="hidden min-w-0 lg:block"><p className="text-xs font-medium text-[#6d756e]">Research workspace</p><p className="truncate text-sm font-semibold">Evidence prepared for review</p></div>
           <div className="relative">
             <button onClick={() => setMenuOpen(value => !value)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#f0eee8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]" aria-expanded={menuOpen}>
               <span className="grid h-7 w-7 place-items-center rounded-full bg-[#d8e3d6] text-[10px] font-bold text-[#31513f]">{initials}</span>
