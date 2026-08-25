@@ -4,6 +4,11 @@ set -euo pipefail
 frontend_url="${LOCUS_FRONTEND_URL:-https://genomic-variant-prioritization.vercel.app/}"
 backend_url="${LOCUS_BACKEND_HEALTH_URL:-https://bhumika-tewari-282006-locus-variant-prioritizati-ae2eff5.hf.space/health}"
 
+if [[ "${LOCUS_SIMULATE_AVAILABILITY_FAILURE:-false}" == "true" ]]; then
+  echo "A safe availability-alert verification was requested."
+  exit 1
+fi
+
 frontend_status="$(curl --silent --show-error --location --max-time 45 --output /dev/null --write-out '%{http_code}' "$frontend_url")"
 health_body="$(curl --silent --show-error --location --max-time 90 "$backend_url")"
 
