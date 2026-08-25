@@ -70,3 +70,10 @@
 - [x] Perform a final production-readiness verification covering repository synchronization, hosted automation, local regression checks, public routes, authentication boundaries, and active backend release health.
 - [x] Audit the deployed landing and authenticated workspace flow in the connected browser, diagnose any workspace-entry failure, and verify every public and protected product section before final release closure.
 - [x] Remove or rephrase end-user-facing internal infrastructure terminology so the product uses clear research-workflow language throughout.
+- [x] Implement a signed-in workspace-creation flow and guided first-workspace onboarding so users can begin without developer intervention.
+- [x] Ensure case creation is directly reachable from the onboarding and workspace experience, with clear empty states and data-safe validation.
+- [x] Configure designated organization-contact reviewer access using the verified owner identity and confirm restricted request triage works.
+- [x] Add monitored backend-availability checks with owner-facing alerts, history, and a safe failure state.
+- [ ] Verify the new workspace, case, contact-review, and availability flows locally, in the connected browser, and in production.
+- [ ] Prove in production that the designated contact reviewer can list and update organization requests while non-reviewer access remains blocked, with backend regression coverage.
+- [ ] Push and manually run the availability workflow, then verify its successful check and owner-visible issue lifecycle behavior.

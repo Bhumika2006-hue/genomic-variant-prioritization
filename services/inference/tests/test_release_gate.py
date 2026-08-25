@@ -328,6 +328,60 @@ def test_authenticated_contact_request_records_creator_and_governed_audit_action
     assert audit_actions == [(result["requestId"], "contact-user", "contact_request.created")]
 
 
+def test_contact_request_triage_fails_closed_without_a_matching_reviewer(monkeypatch):
+    import app
+
+    monkeypatch.delenv("CONTACT_REQUEST_REVIEWER_UIDS", raising=False)
+    try:
+        app.list_organization_contact_requests(app.Principal(uid="unlisted-user"))
+        assert False, "organization-contact triage must fail closed without a configured reviewer"
+    except app.HTTPException as exc:
+        assert exc.status_code == 403
+
+    monkeypatch.setenv("CONTACT_REQUEST_REVIEWER_UIDS", "designated-user")
+    try:
+        app.list_organization_contact_requests(app.Principal(uid="unlisted-user"))
+        assert False, "an unlisted user must not review organization contacts"
+    except app.HTTPException as exc:
+        assert exc.status_code == 403
+
+
+def test_designated_contact_reviewer_can_list_and_update_request_status(monkeypatch):
+    import app
+
+    class ContactRequests:
+        def __init__(self):
+            self.document_record = _Document("request-1", _Snapshot({"organization": "Northstar", "status": "received"}, "request-1"))
+
+        def order_by(self, *args, **kwargs):
+            return self
+
+        def limit(self, *args, **kwargs):
+            return self
+
+        def stream(self):
+            return [self.document_record.snapshot]
+
+        def document(self, identifier):
+            assert identifier == "request-1"
+            return self.document_record
+
+    contact_requests = ContactRequests()
+    audit_actions = []
+    monkeypatch.setenv("CONTACT_REQUEST_REVIEWER_UIDS", "designated-user")
+    monkeypatch.setattr(app, "organization_contact_requests_ref", lambda: contact_requests)
+    monkeypatch.setattr(app, "write_contact_request_audit", lambda request_id, user, action: audit_actions.append((request_id, user.uid, action)))
+
+    reviewer = app.Principal(uid="designated-user")
+    listed = app.list_organization_contact_requests(reviewer)
+    updated = app.update_organization_contact_request("request-1", app.ContactRequestStatusUpdate(status="reviewed"), reviewer)
+
+    assert listed["requests"][0]["organization"] == "Northstar"
+    assert updated == {"requestId": "request-1", "status": "reviewed"}
+    assert contact_requests.document_record.writes[-1][1]["reviewedByUid"] == "designated-user"
+    assert audit_actions == [("request-1", "designated-user", "contact_request.reviewed")]
+
+
 def test_retention_policy_deletes_only_expired_cases():
     from datetime import datetime, timedelta, timezone
     import app

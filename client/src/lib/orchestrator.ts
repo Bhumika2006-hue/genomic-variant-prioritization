@@ -54,6 +54,7 @@ export type Workspace = { id: string; name: string; role: "owner" | "admin" | "a
 export type CaseRecord = { id: string; name: string; description?: string | null; status: "draft" | "active" | "archived"; retentionDays?: number; createdAt?: string; updatedAt?: string };
 export type ReviewerInvitation = { id: string; email: string; role: "reviewer"; status: "pending" | "accepted" | "revoked"; createdAt?: string; expiresAt?: string; acceptedAt?: string; revokedAt?: string };
 export type OrganizationContactInput = { organization: string; name: string; email: string; message: string; consent: true };
+export type OrganizationContactRequest = { id: string; organization: string; name: string; email: string; message: string; status: "received" | "reviewed" | "archived"; createdAt?: string; updatedAt?: string };
 
 function apiBaseUrl(): string {
   const baseUrl = import.meta.env.VITE_ORCHESTRATOR_BASE_URL;
@@ -99,4 +100,6 @@ export const orchestrator = {
   redeemReviewerInvitation: (workspaceId: string, invitationId: string, code: string) => request<{ workspaceId: string; role: "reviewer"; accepted: true; safety: string }>(`/v1/workspaces/${encodeURIComponent(workspaceId)}/reviewer-invitations/${encodeURIComponent(invitationId)}/redeem`, { method: "POST", body: JSON.stringify({ code }) }),
   getRelease: () => request<Record<string, unknown>>("/v1/releases"),
   submitOrganizationContact: (input: OrganizationContactInput) => request<{ requestId: string; received: true; message: string }>("/v1/contact-requests", { method: "POST", body: JSON.stringify(input) }),
+  listOrganizationContactRequests: () => request<{ requests: OrganizationContactRequest[] }>("/v1/contact-requests"),
+  updateOrganizationContactRequest: (requestId: string, status: "reviewed" | "archived") => request<{ requestId: string; status: "reviewed" | "archived" }>(`/v1/contact-requests/${encodeURIComponent(requestId)}/status`, { method: "POST", body: JSON.stringify({ status }) }),
 };

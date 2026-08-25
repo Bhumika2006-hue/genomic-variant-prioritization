@@ -37,9 +37,12 @@ describe("public and protected application routes", () => {
     expect(stories).toContain("not a customer case");
   });
 
-  it("keeps the organization contact form behind the authenticated workspace boundary", () => {
+  it("keeps organization contact and contact-review flows behind the authenticated workspace boundary", () => {
     const markup = renderRoute("/organization-contact");
+    const reviewMarkup = renderRoute("/organization-requests");
     expect(markup).toContain("Secure access");
     expect(markup).not.toContain("Organization details");
+    expect(reviewMarkup).toContain("Secure access");
+    expect(reviewMarkup).not.toContain("Respond with care and clear boundaries.");
   });
 });

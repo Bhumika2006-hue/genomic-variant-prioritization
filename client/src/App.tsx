@@ -19,8 +19,9 @@ const Releases = lazy(() => import("./pages/Releases"));
 const Workspace = lazy(() => import("./pages/Workspace"));
 const JoinReview = lazy(() => import("./pages/JoinReview"));
 const Contact = lazy(() => import("./pages/Contact"));
+const ContactReview = lazy(() => import("./pages/ContactReview"));
 
-function WorkspaceRoutes() { return <AuthGate><ScientificShell><Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-sm text-muted-foreground">Loading protected workspace…</div>}><Switch><Route path={"/app"} component={Home} /><Route path={"/cases"} component={Cases} /><Route path={"/cases/:caseId/analysis"} component={NewAnalysis} /><Route path={"/analyses/:workspaceId/:analysisId"} component={AnalysisStatus} /><Route path={"/evidence"} component={Evidence} /><Route path={"/releases"} component={Releases} /><Route path={"/workspace"} component={Workspace} /><Route path={"/join-review"} component={JoinReview} /><Route path={"/organization-contact"} component={Contact} /><Route path={"/404"} component={NotFound} /><Route component={NotFound} /></Switch></Suspense></ScientificShell></AuthGate>; }
+function WorkspaceRoutes() { return <AuthGate><ScientificShell><Suspense fallback={<div className="grid min-h-[50vh] place-items-center text-sm text-muted-foreground">Loading protected workspace…</div>}><Switch><Route path={"/app"} component={Home} /><Route path={"/cases"} component={Cases} /><Route path={"/cases/:caseId/analysis"} component={NewAnalysis} /><Route path={"/analyses/:workspaceId/:analysisId"} component={AnalysisStatus} /><Route path={"/evidence"} component={Evidence} /><Route path={"/releases"} component={Releases} /><Route path={"/workspace"} component={Workspace} /><Route path={"/join-review"} component={JoinReview} /><Route path={"/organization-contact"} component={Contact} /><Route path={"/organization-requests"} component={ContactReview} /><Route path={"/404"} component={NotFound} /><Route component={NotFound} /></Switch></Suspense></ScientificShell></AuthGate>; }
 
 function AccessRoute() { return <AuthGate><Redirect to="/app" /></AuthGate>; }
 
