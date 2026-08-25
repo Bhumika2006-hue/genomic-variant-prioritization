@@ -74,8 +74,11 @@
 - [x] Ensure case creation is directly reachable from the onboarding and workspace experience, with clear empty states and data-safe validation.
 - [x] Configure designated organization-contact reviewer access using the verified owner identity and confirm restricted request triage works.
 - [x] Add monitored backend-availability checks with owner-facing alerts, history, and a safe failure state.
-- [ ] Verify the new workspace, case, contact-review, and availability flows locally, in the connected browser, and in production.
-- [ ] Prove in production that the designated contact reviewer can list and update organization requests while non-reviewer access remains blocked, with backend regression coverage.
-- [ ] Push and manually run the availability workflow, then verify its successful check and owner-visible issue lifecycle behavior.
-- [ ] Correct the availability workflow schedule syntax and prove it accepts manual dispatch before release verification.
-- [ ] Return and render the saved optional research note when a new case is created, then reverify the live case flow.
+- [x] Verify the new workspace, case, contact-review, and availability flows locally, in the connected browser, and in production.
+- [x] Prove in production that the designated contact reviewer can list and update organization requests while non-reviewer access remains blocked, with backend regression coverage.
+- [x] Push and manually run the availability workflow, then verify its successful check and owner-visible issue lifecycle behavior.
+- [x] Correct the availability workflow schedule syntax and prove it accepts manual dispatch before release verification.
+- [x] Return and render the saved optional research note when a new case is created, then reverify the live case flow.
+- [x] Create one new non-clinical case after the deployed backend restart and verify its note and custom retention render immediately without a refresh.
+- [x] Reconfirm the full workspace, case, contact-review, and availability verification after the post-fix browser case-creation proof.
+- [x] Perform one final cross-flow verification pass recording the active workspace, fresh case result, reviewer queue access, non-reviewer block, and availability success/recovery evidence together.
