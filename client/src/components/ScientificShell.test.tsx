@@ -21,5 +21,8 @@ describe("ScientificShell", () => {
 
     expect(markup).toContain('aria-label="Open workspace navigation"');
     expect(markup).toContain("Workspace content");
+    expect(markup).toContain("max-w-[calc(100vw-10rem)]");
+    expect(markup).toContain("overflow-x-clip");
+    expect(markup).toContain("justify-between gap-2");
   });
 });

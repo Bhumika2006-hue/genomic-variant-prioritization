@@ -83,5 +83,5 @@
 - [x] Reconfirm the full workspace, case, contact-review, and availability verification after the post-fix browser case-creation proof.
 - [x] Perform one final cross-flow verification pass recording the active workspace, fresh case result, reviewer queue access, non-reviewer block, and availability success/recovery evidence together.
 - [x] Audit Workspace settings, Organization contact, Organization requests, membership roles, invitations, export, retention, and deletion controls against their intended access and lifecycle behavior.
-- [ ] Repair the small-screen workspace shell so navigation remains reachable and no visible section overflows, overlaps, or extends outside the viewport.
+- [x] Repair the small-screen workspace shell so navigation remains reachable and no visible section overflows, overlaps, or extends outside the viewport.
 - [ ] Revalidate the corrected responsive behavior on desktop and mobile viewports, then deploy the fix.

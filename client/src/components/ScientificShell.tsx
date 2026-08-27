@@ -51,13 +51,13 @@ export function ScientificShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 lg:pl-[252px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#e7e1d7] bg-[#fbfaf7]/95 px-3 backdrop-blur sm:px-4 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 min-w-0 items-center justify-between gap-2 border-b border-[#e7e1d7] bg-[#fbfaf7]/95 px-3 backdrop-blur sm:px-4 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
             <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
               <SheetTrigger asChild>
                 <button type="button" aria-label="Open workspace navigation" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#31513f] transition-colors hover:bg-[#edf1ea] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]"><Menu size={19} /></button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-[min(86vw,320px)] gap-0 overflow-y-auto border-[#e7e1d7] bg-[#fbfaf7] p-4 text-[#27302c]">
+              <SheetContent side="left" className="flex w-[min(86vw,320px)] max-w-[calc(100vw-12px)] flex-col gap-0 overflow-x-hidden overflow-y-auto border-[#e7e1d7] bg-[#fbfaf7] p-4 text-[#27302c]">
                 <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
                 <button type="button" onClick={() => navigateFromMobile("/app")} className="flex items-center gap-3 rounded-xl px-2 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]">
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#2f5b4a] text-[#f9f5e9] shadow-sm"><Beaker size={18} /></span>
@@ -83,8 +83,8 @@ export function ScientificShell({ children }: { children: ReactNode }) {
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#2f5b4a] text-[#f9f5e9]"><Beaker size={16} /></span><span className="truncate font-serif text-lg font-semibold">Locus</span>
           </div>
           <div className="hidden min-w-0 lg:block"><p className="text-xs font-medium text-[#6d756e]">Research workspace</p><p className="truncate text-sm font-semibold">Evidence prepared for review</p></div>
-          <div className="relative">
-            <button onClick={() => setMenuOpen(value => !value)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#f0eee8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]" aria-expanded={menuOpen}>
+          <div className="relative shrink-0">
+            <button onClick={() => setMenuOpen(value => !value)} className="flex max-w-[calc(100vw-10rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#f0eee8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#567c67]" aria-expanded={menuOpen}>
               <span className="grid h-7 w-7 place-items-center rounded-full bg-[#d8e3d6] text-[10px] font-bold text-[#31513f]">{initials}</span>
               <span className="hidden max-w-[180px] truncate text-xs font-medium sm:inline">{user?.displayName || user?.email}</span><ChevronDown size={14} className="text-[#6d756e]" />
             </button>
@@ -96,7 +96,7 @@ export function ScientificShell({ children }: { children: ReactNode }) {
             </div>}
           </div>
         </header>
-        <main className="mx-auto min-w-0 max-w-[1540px] px-3 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto min-w-0 max-w-[1540px] overflow-x-clip px-3 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   );
