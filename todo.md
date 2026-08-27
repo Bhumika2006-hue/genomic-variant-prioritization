@@ -85,3 +85,4 @@
 - [x] Audit Workspace settings, Organization contact, Organization requests, membership roles, invitations, export, retention, and deletion controls against their intended access and lifecycle behavior.
 - [x] Repair the small-screen workspace shell so navigation remains reachable and no visible section overflows, overlaps, or extends outside the viewport.
 - [ ] Revalidate the corrected responsive behavior on desktop and mobile viewports, then deploy the fix.
+- [ ] Resolve the Vercel account-configuration block for production deployment `dpl_441K6JXpBg7kgin9KTkzxrSnR3pR`, then recheck the responsive shell on the deployed bundle before closing item 87.
