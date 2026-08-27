@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from __future__ import annotations
+
 import hashlib
 import hmac
 import json
@@ -14,13 +16,25 @@ from functools import lru_cache
 from typing import Literal
 
 import numpy as np
-import torch
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from firebase_admin import _apps, auth, credentials, firestore, initialize_app
 from huggingface_hub import hf_hub_download
 from pydantic import BaseModel, ConfigDict, Field
-from torch import nn
+try:
+    import torch
+    from torch import nn
+except ModuleNotFoundError:
+    torch = None  # type: ignore[assignment]
+
+    class _MissingTorchModule:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            raise RuntimeError("Torch is required to load or run the sequence-baseline model. Install the pinned inference requirements before serving this artifact.")
+
+    class _MissingTorchNamespace:
+        Module = _MissingTorchModule
+
+    nn = _MissingTorchNamespace()  # type: ignore[assignment]
 
 from conservation import conservation_abstention, shadow_conservation_observation, shadow_lookup_enabled
 
@@ -312,6 +326,11 @@ def require_research_ready_release(metadata: dict) -> None:
         raise RuntimeError("Only research-ready model releases may be activated for protected analysis inference.")
 
 
+def require_torch() -> None:
+    if torch is None:
+        raise RuntimeError("Torch is unavailable; protected model inference remains unavailable rather than falling back to an unvalidated scorer.")
+
+
 class SequenceOnlyBaseline(nn.Module):
     def __init__(self) -> None:
         super().__init__()
@@ -323,6 +342,7 @@ class SequenceOnlyBaseline(nn.Module):
 
 @lru_cache
 def load_sequence_baseline() -> tuple[SequenceOnlyBaseline, float]:
+    require_torch()
     metadata = release_metadata()
     require_research_ready_release(metadata)
     checkpoint_path = hf_hub_download(repo_id=metadata["repository"], filename=f"{metadata['releasePath']}/checkpoint.pt", revision=metadata["revision"], token=os.getenv("HF_TOKEN"))
@@ -341,6 +361,7 @@ def load_sequence_baseline() -> tuple[SequenceOnlyBaseline, float]:
 
 
 def encode_variant(variant: Variant) -> tuple[torch.Tensor, bool]:
+    require_torch()
     amino_acids = "ACDEFGHIKLMNPQRSTVWY"
     reference = variant.reference_amino_acid.upper()
     alternate = variant.alternate_amino_acid.upper()
