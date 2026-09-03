@@ -27,6 +27,14 @@ export default function PublicLanding() {
         <nav aria-label="Public navigation" className="hidden items-center gap-7 text-sm font-medium text-[#667168] md:flex"><a href="#workflow" className="transition-colors hover:text-[#2f5b4a]">How it works</a><Link href="/stories" className="transition-colors hover:text-[#2f5b4a]">Illustrative workflows</Link><Link href="/contact" className="transition-colors hover:text-[#2f5b4a]">Contact</Link></nav>
         <Button asChild className="h-10 rounded-lg bg-[#2f5b4a] px-4 text-sm shadow-sm hover:bg-[#254938]"><Link href={publicLandingSecureEntryPath}>Enter workspace <ArrowRight size={15} /></Link></Button>
       </header>
+      <section aria-label="Hero illustration">
+        <img
+          src="/hero.png"
+          alt="Abstract illustration of a DNA double helix narrowing into a funnel of candidate variants with a few highlighted in gold"
+          style={{ width: '100%', maxWidth: '1100px', maxHeight: '300px', objectFit: 'cover', display: 'block', margin: '0 auto', borderRadius: 12 }}
+          loading="eager"
+        />
+      </section>
 
       <main>
         <section className="relative mx-auto max-w-[1240px] px-5 pb-16 pt-8 sm:px-8 sm:pb-24 sm:pt-14">
