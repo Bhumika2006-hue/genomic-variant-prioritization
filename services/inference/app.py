@@ -297,7 +297,10 @@ def release_metadata() -> dict:
         "repository": repository,
         "revision": revision,
         "releasePath": release_path.strip("/"),
-        "modelRelease": f"{repository}@{revision}:{release_path}",
+        # Client-visible provenance label: a version tag only, never the
+        # internal Hugging Face repository/revision (see repository/revision
+        # above, used directly for the actual checkpoint download).
+        "modelRelease": release_path.strip("/").rsplit("/", 1)[-1],
         "datasetRelease": dataset_release,
         "normalizationVersion": os.getenv("NORMALIZATION_VERSION", "1.0"),
         "releaseMode": "research_only_sequence_baseline",
